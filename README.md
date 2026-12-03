@@ -19,6 +19,9 @@ Kotlin + Jetpack Compose, with a three.js 3D hero and Liberian flag colours.
 
 Data is stored on the device with sample listings. Sample sellers reply to chats and offers automatically for demo purposes.
 
+## Web app
+The `web/` folder holds the same app for browsers (React + Vite). Deploy it free on Vercel: import this repo and set **Root Directory** to `web`. See `web/README.md`.
+
 ## Getting the APK
 - **GitHub Actions:** every push to `main` builds `RackIt.apk` (Releases page / Actions artifacts)
 - **Codemagic:** add this repo at codemagic.io and run the **RackIt APK** workflow (`codemagic.yaml`)

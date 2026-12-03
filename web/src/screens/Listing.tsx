@@ -1,0 +1,180 @@
+import { useEffect, useRef, useState } from "react";
+import { R, useStore } from "../store";
+import { Listing } from "../seed";
+import {
+  AnimatedMoney, Avatar, Backdrop, Chip, CircleBtn, Dialog, Field, GhostButton, GradButton, HeartButton, IconBack, IconShare,
+  ListingCarousel, ListingImage, RatingStars, SectionHeader, StatusPill, openDial, toast, useNav,
+} from "../ui";
+
+export function ListingDetailScreen({ id }: { id: string }) {
+  useStore();
+  const nav = useNav();
+  const l = R.listing(id);
+  const [page, setPage] = useState(0);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [full, setFull] = useState<number | null>(null);
+  const pager = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { R.addView(id); }, [id]);
+
+  if (!l) {
+    return (<><TopBarSimple onBack={nav.pop} /><div className="empty"><span className="e">🔎</span><div className="t-lg">Not available</div><div className="mid">This item was removed.</div></div></>);
+  }
+  const cat = R.category(l.categoryId);
+  const mine = l.sellerId === R.myId;
+  const seller = R.seller(l.sellerId);
+  const [rating, count] = R.sellerRating(l.sellerId);
+  const pages = Math.max(1, l.photos.length);
+
+  const share = async () => {
+    const text = `Check out "${l.title}" for ${R.money(l.price)} on RackIt 🇱🇷 (${l.area}, ${l.county})`;
+    try {
+      if (navigator.share) await navigator.share({ title: l.title, text, url: location.origin });
+      else { await navigator.clipboard.writeText(`${text} ${location.origin}`); toast("Link copied"); }
+    } catch { /* cancelled */ }
+  };
+
+  return (
+    <>
+      <Backdrop />
+      <div className="scroll" style={{ paddingBottom: 24 }}>
+        <div style={{ position: "relative", height: 390 }}>
+          <div className="pager" ref={pager} onScroll={() => { const el = pager.current; if (el) setPage(Math.round(el.scrollLeft / el.clientWidth)); }}>
+            {Array.from({ length: pages }, (_, i) => (
+              <div key={i} onClick={() => l.photos.length && setFull(i)} style={{ height: 390 }}><ListingImage l={l} index={i} /></div>
+            ))}
+          </div>
+          <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 110, background: "linear-gradient(rgba(0,0,0,.6), transparent)", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 90, background: "linear-gradient(transparent, var(--ink))", pointerEvents: "none" }} />
+          <div className="row" style={{ position: "absolute", left: 14, right: 14, top: 14, gap: 10 }}>
+            <CircleBtn label="Back" onClick={nav.pop} dark><IconBack /></CircleBtn>
+            <span className="grow" />
+            <CircleBtn label="Share" onClick={share} dark><IconShare size={20} /></CircleBtn>
+            {!mine && <HeartButton id={l.id} big />}
+          </div>
+          {pages > 1 && <div className="dots" style={{ position: "absolute", left: 0, right: 0, bottom: 14 }}>{Array.from({ length: pages }, (_, i) => <i key={i} className={i === page ? "on" : ""} />)}</div>}
+          {l.status === "Sold" && <span className="sold-stamp" style={{ position: "absolute", left: 16, bottom: 16, transform: "none", fontSize: 18 }}>SOLD</span>}
+        </div>
+
+        <div className="stack">
+          <div className="pad">
+            <div className="row" style={{ gap: 10 }}>
+              <AnimatedMoney usd={l.price} className="mint" style={{ fontSize: 32, fontWeight: 800 }} />
+              {l.negotiable && <StatusPill text="Negotiable" color="#38bdf8" />}
+            </div>
+            {R.state.currency === "LRD" && <div className="label lo">≈ US${l.price}</div>}
+            <h1 className="h3" style={{ marginTop: 6, fontSize: 24 }}>{l.title}</h1>
+            <div className="chip-flow" style={{ marginTop: 8 }}>
+              <span className="tag">✨ {l.condition}</span>
+              <span className="tag">{cat.emoji} {cat.name}</span>
+              {l.delivery && <span className="tag">🚚 Delivery</span>}
+            </div>
+            <div className="label lo" style={{ marginTop: 10 }}>📍 {l.area}, {l.county} · 🕘 {R.timeAgo(l.createdAt)} · 👁 {l.views} · ❤️ {R.favoriteCount(l.id)}</div>
+          </div>
+
+          <div className="pad"><div className="glass"><div className="t-md">Description</div><p className="mid" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{l.description}</p></div></div>
+
+          {seller && (
+            <div className="pad">
+              <button className="glass bouncy row" style={{ width: "100%", textAlign: "left", gap: 12 }} onClick={() => nav.push({ name: "seller", id: seller.id })}>
+                <Avatar name={seller.name} size={54} photo={seller.photo} ring />
+                <span className="grow">
+                  <span className="row" style={{ gap: 6 }}><span className="t-md">{mine ? "You" : seller.name}</span>{seller.verified && <span className="label sky">✔ Verified</span>}</span>
+                  <RatingStars rating={rating} count={count} />
+                  <div className="tiny lo">Member since {seller.memberSince} · replies {seller.replies}</div>
+                </span>
+                <span className="mid" style={{ fontSize: 24 }}>›</span>
+              </button>
+            </div>
+          )}
+
+          {!mine ? (
+            <div className="pad">
+              <button className="glass bouncy" style={{ width: "100%", textAlign: "left" }} onClick={() => nav.push({ name: "safety" })}>
+                <div className="t-md">🛡️ Safety tips</div>
+                {["Meet in a busy public place in daytime", "Check the item well before you pay", "Never send money or MoMo before seeing the item"].map((t) => (
+                  <div key={t} className="small mid" style={{ marginTop: 4 }}>•&nbsp; {t}</div>
+                ))}
+              </button>
+            </div>
+          ) : (
+            <div className="pad">
+              <div className="glass hl">
+                <div className="t-md">📊 Your listing</div>
+                <div className="row" style={{ marginTop: 10 }}>
+                  {[[l.views, "Views"], [R.favoriteCount(l.id), "Saves"], [R.state.conversations.filter((c) => c.listingId === l.id).length, "Chats"]].map(([v, t]) => (
+                    <div key={t as string} className="grow center"><div className="t-lg" style={{ fontSize: 22 }}>{v}</div><div className="tiny lo">{t}</div></div>
+                  ))}
+                </div>
+                <button className="t-sm redl bouncy" style={{ marginTop: 10 }} onClick={() => setConfirmDelete(true)}>🗑 Delete listing</button>
+              </div>
+            </div>
+          )}
+
+          {R.similar(l).length > 0 && (<>
+            <div className="pad"><SectionHeader title="Similar items" /></div>
+            <ListingCarousel list={R.similar(l)} />
+          </>)}
+        </div>
+      </div>
+
+      <div className="bottombar solid">
+        {mine ? (
+          <div className="row" style={{ gap: 10 }}>
+            <GhostButton size="lg" style={{ flex: 1 }} onClick={() => nav.push({ name: "sell", editId: l.id })}>✏️ Edit</GhostButton>
+            {l.status === "Active" ? (<>
+              <GhostButton size="lg" style={{ flex: 1 }} onClick={() => { R.boost(l.id); toast("Moved to the top of the feed!"); }}>🚀 Bump</GhostButton>
+              <GradButton style={{ flex: 1.3 }} onClick={() => R.markSold(l.id, true)}>Mark sold</GradButton>
+            </>) : <GradButton style={{ flex: 1.6 }} onClick={() => R.markSold(l.id, false)}>Relist item</GradButton>}
+          </div>
+        ) : l.status === "Sold" ? (
+          <GhostButton style={{ width: "100%" }} color="var(--mid)">This item has been sold</GhostButton>
+        ) : (
+          <div className="row" style={{ gap: 10 }}>
+            <GhostButton size="lg" style={{ width: 56, padding: 0 }} onClick={() => openDial(l.sellerPhone)}>📞</GhostButton>
+            <GhostButton size="lg" style={{ flex: 1 }} onClick={() => setOfferOpen(true)}>💰 Offer</GhostButton>
+            <GradButton style={{ flex: 1.2 }} onClick={() => nav.push({ name: "chat", id: R.openChat(l) })}>💬 Chat</GradButton>
+          </div>
+        )}
+      </div>
+
+      {full != null && (
+        <div className="fullscreen" onClick={() => setFull(null)}><div style={{ width: "100%", aspectRatio: "0.8", borderRadius: 20, overflow: "hidden" }}><ListingImage l={l} index={full} /></div></div>
+      )}
+      {offerOpen && (
+        <OfferDialog l={l} onDismiss={() => setOfferOpen(false)} onSend={(usd) => {
+          setOfferOpen(false);
+          const conv = R.openChat(l);
+          R.sendMessage(conv, "", null, usd);
+          nav.push({ name: "chat", id: conv });
+        }} />
+      )}
+      {confirmDelete && (
+        <Dialog title="Delete listing?" confirm="Delete" onDismiss={() => setConfirmDelete(false)} onConfirm={() => { setConfirmDelete(false); R.deleteListing(l.id); nav.pop(); }}>
+          <div className="mid">"{l.title}" and its photos will be removed.</div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function TopBarSimple({ onBack }: { onBack: () => void }) {
+  return <div className="topbar"><CircleBtn label="Back" onClick={onBack}><IconBack /></CircleBtn></div>;
+}
+
+export function OfferDialog({ l, onDismiss, onSend }: { l: Listing; onDismiss: () => void; onSend: (usd: number) => void }) {
+  const [amount, setAmount] = useState(String(R.fromUsd(Math.max(1, Math.floor(l.price * 0.9)))));
+  const v = parseInt(amount || "0", 10);
+  return (
+    <Dialog title="Make an offer" confirm="Send offer" confirmDisabled={!(v > 0)} onDismiss={onDismiss} onConfirm={() => onSend(R.toUsd(v))}>
+      <div className="stack-sm">
+        <div className="mid">Asking price: {R.money(l.price)}</div>
+        <Field value={amount} onChange={(s) => setAmount(s.replace(/\D/g, "").slice(0, 8))} label="Your offer" inputMode="numeric" prefix={R.moneySymbol()} />
+        <div className="row" style={{ gap: 8 }}>
+          {[0.95, 0.9, 0.8].map((f) => <Chip key={f} label={`${Math.round(f * 100)}%`} on={false} onClick={() => setAmount(String(R.fromUsd(Math.max(1, Math.floor(l.price * f)))))} />)}
+        </div>
+      </div>
+    </Dialog>
+  );
+}

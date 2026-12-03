@@ -1,0 +1,10 @@
+{
+  "name": "RackIt",
+  "short_name": "RackIt",
+  "description": "Liberia's marketplace for second-hand and used items",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040A1E",
+  "theme_color": "#040A1E",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

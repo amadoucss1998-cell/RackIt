@@ -1,6 +1,6 @@
 import { R, useStore } from "../store";
 import { categories } from "../seed";
-import { Avatar, CurrencyToggle, Flag, IconSearch, ListingCarousel, ListingGrid, SectionHeader, Stagger, Stripes, greeting, useNav } from "../ui";
+import { Avatar, CurrencyToggle, Flag, IconSearch, ListingCarousel, ListingGrid, SectionHeader, Stagger, Stripes, TagLogo, greeting, useNav } from "../ui";
 import Hero3D from "../Hero3D";
 
 export function HomeTab({ onTab }: { onTab: (t: number) => void }) {
@@ -11,6 +11,8 @@ export function HomeTab({ onTab }: { onTab: (t: number) => void }) {
   const near = R.nearMe();
   const deals = R.deals();
   const all = R.activeListings().filter((l) => l.sellerId !== R.myId);
+  // with only a few items, the themed rows would repeat the same things: show one clean grid instead
+  const rich = all.length >= 6;
   return (
     <div className="scroll tabpad" style={{ paddingTop: 12 }}>
       <div className="stack">
@@ -58,15 +60,15 @@ export function HomeTab({ onTab }: { onTab: (t: number) => void }) {
           ))}
         </div>
 
-        {fresh.length > 0 && (<>
+        {rich && fresh.length > 0 && (<>
           <div className="pad"><SectionHeader title="🔥 Fresh today" action="See all" onAction={() => onTab(1)} /></div>
           <ListingCarousel list={fresh} />
         </>)}
-        {near.length > 0 && (<>
+        {rich && near.length > 0 && (<>
           <div className="pad"><SectionHeader title={`📍 Near you in ${user?.county ?? "Liberia"}`} /></div>
           <ListingGrid list={near.slice(0, 4)} />
         </>)}
-        {deals.length > 0 && (<>
+        {rich && deals.length > 0 && (<>
           <div className="pad"><SectionHeader title={`💸 Deals under ${R.money(50)}`} /></div>
           <ListingCarousel list={deals} />
         </>)}
@@ -79,8 +81,17 @@ export function HomeTab({ onTab }: { onTab: (t: number) => void }) {
           </button>
         </div>
 
-        <div className="pad"><SectionHeader title={`🛍️ Everything for sale (${all.length})`} /></div>
+        <div className="pad"><SectionHeader title={rich ? `🛍️ Everything for sale (${all.length})` : "🔥 Latest on RackIt"} /></div>
         <ListingGrid list={all} />
+        {!rich && (
+          <div className="pad">
+            <button className="glass hl bouncy row" style={{ width: "100%", textAlign: "left", gap: 14 }} onClick={() => nav.push({ name: "sell" })}>
+              <TagLogo size={56} glow={false} />
+              <span className="grow"><div className="t-md">Be one of the first sellers</div><div className="small mid">RackIt is new in Liberia. Post your items now and get seen first.</div></span>
+              <span className="mid" style={{ fontSize: 24 }}>›</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

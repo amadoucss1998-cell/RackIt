@@ -1,5 +1,5 @@
 // Shared UI pieces, matching the Android app's Components.kt.
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useId, useContext, useEffect, useRef, useState } from "react";
 import { R, useStore } from "./store";
 import { Listing } from "./seed";
 import { importPhoto, deletePhoto, useImage } from "./photos";
@@ -74,16 +74,34 @@ export function StarPath({ cx, cy, outer, inner }: { cx: number; cy: number; out
 }
 
 /** White lone star on a flag-blue disc with a red ring (the app logo). */
-export function StarLogo({ size = 72, className = "" }: { size?: number; className?: string }) {
+/** The RackIt logo: a price tag wearing the Liberian flag. */
+export function TagLogo({ size = 72, className = "", glow = true }: { size?: number; className?: string; glow?: boolean }) {
+  const id = useId().replace(/:/g, "");
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" className={className} aria-label="RackIt logo">
-      <defs><radialGradient id="glow"><stop offset="0" stopColor="#e11d3c" stopOpacity=".45" /><stop offset="1" stopColor="#e11d3c" stopOpacity="0" /></radialGradient></defs>
-      <circle cx="50" cy="50" r="50" fill="url(#glow)" />
-      <circle cx="50" cy="50" r="38" fill="#002868" stroke="#e11d3c" strokeWidth="3.2" />
-      <g fill="#fff"><StarPath cx={50} cy={51} outer={26} inner={10.5} /></g>
+    <svg width={size} height={size} viewBox="0 0 100 100" className={className} role="img" aria-label="RackIt logo">
+      <defs>
+        <clipPath id={`t${id}`}><path d="M10 50 L32 26 Q34 24 37 24 L84 24 Q90 24 90 30 L90 70 Q90 76 84 76 L37 76 Q34 76 32 74 Z" /></clipPath>
+        <linearGradient id={`s${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".22" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".18" /></linearGradient>
+        <radialGradient id={`g${id}`}><stop offset="0" stopColor="#e11d3c" stopOpacity=".4" /><stop offset="1" stopColor="#e11d3c" stopOpacity="0" /></radialGradient>
+      </defs>
+      {glow && <circle cx="50" cy="50" r="50" fill={`url(#g${id})`} />}
+      <g transform="rotate(-18 50 50)">
+        <path d="M27 50 C 18 40, 14 22, 22 10" fill="none" stroke="#f4d58d" strokeWidth="2.4" strokeLinecap="round" />
+        <g clipPath={`url(#t${id})`}>
+          <rect x="0" y="24" width="100" height="52" fill="#fff" />
+          <g fill="#bf0a30"><rect x="0" y="24.00" width="100" height="4.73" /><rect x="0" y="33.45" width="100" height="4.73" /><rect x="0" y="42.91" width="100" height="4.73" /><rect x="0" y="52.37" width="100" height="4.73" /><rect x="0" y="61.82" width="100" height="4.73" /><rect x="0" y="71.28" width="100" height="4.73" /></g>
+          <rect x="39" y="24" width="24" height="23.6" fill="#002868" />
+          <path fill="#fff" d="M51 28.6 L53.5 34.5 L59.6 34.9 L54.9 38.8 L56.4 44.8 L51 41.5 L45.6 44.8 L47.1 38.8 L42.4 34.9 L48.5 34.5 Z" />
+          <rect x="0" y="24" width="100" height="52" fill={`url(#s${id})`} />
+        </g>
+        <path d="M10 50 L32 26 Q34 24 37 24 L84 24 Q90 24 90 30 L90 70 Q90 76 84 76 L37 76 Q34 76 32 74 Z" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" />
+        <circle cx="27" cy="50" r="4.6" fill="#0a1534" stroke="#fff" strokeWidth="2" />
+      </g>
     </svg>
   );
 }
+/** kept for older imports */
+export const StarLogo = TagLogo;
 
 export function Wordmark({ size = 44 }: { size?: number }) {
   return (

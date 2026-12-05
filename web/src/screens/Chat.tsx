@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { R, useStore } from "../store";
 import { Conversation } from "../seed";
 import {
-  Avatar, Backdrop, Chip, CircleBtn, EmptyState, Flag, IconBack, IconPhone, IconSend, ListingImage, Photo, Stagger, Stripes,
+  Avatar, CircleBtn, EmptyState, Flag, IconBack, IconPhone, IconSearch, IconSend, ListingImage, Photo, Stagger,
   openDial, openWhatsApp, useNav, useSinglePhotoPicker,
 } from "../ui";
 import { OfferDialog } from "./Listing";
@@ -17,43 +17,61 @@ function chatTime(at: number) {
 export function MessagesTab() {
   useStore();
   const nav = useNav();
-  const convs = R.myConversations();
+  const [q, setQ] = useState("");
+  const convs = R.myConversations().filter((c) => !q.trim() || `${R.otherName(c)} ${c.title}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <div className="scroll tabpad" style={{ paddingTop: 16 }}>
-      <div className="pad stack-sm">
-        <div className="row"><h1 className="h2 grow" style={{ fontSize: 28 }}>Messages</h1><Flag w={30} h={17} /></div>
-        {convs.length === 0 && <EmptyState emoji="💬" title="No chats yet" subtitle={'Open any item and tap "Chat" to talk to the seller.'} />}
-        {convs.map((c, i) => <Stagger key={c.id} i={i}><ConversationRow c={c} onClick={() => nav.push({ name: "chat", id: c.id })} /></Stagger>)}
+      <div className="pad">
+        <div className="row" style={{ gap: 10 }}><h1 className="h2 grow" style={{ fontSize: 28 }}>Chats</h1><Flag w={30} h={17} /></div>
+        <div className="ms-search"><IconSearch /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search chats" /></div>
       </div>
+      {convs.length === 0 && <div className="pad"><EmptyState emoji="💬" title={q ? "No matching chats" : "No chats yet"} subtitle={q ? "Try another name or item." : 'Open any item and tap "Chat" to talk to the seller.'} /></div>}
+      <div>{convs.map((c, i) => <Stagger key={c.id} i={i}><ConversationRow c={c} onClick={() => nav.push({ name: "chat", id: c.id })} /></Stagger>)}</div>
     </div>
   );
 }
 
 function ConversationRow({ c, onClick }: { c: Conversation; onClick: () => void }) {
   const last = R.lastMessage(c.id);
-  const unread = R.unread(c.id);
+  const unread = R.unread(c.id) > 0;
   const name = R.otherName(c);
   const typing = R.isTyping(c.id);
   const l = R.listing(c.listingId);
-  const preview = typing ? "typing…" : !last ? "Say hello 👋🏾"
-    : last.offer != null ? (last.fromId === R.myId ? "You offered " : "Offer: ") + R.money(last.offer)
-      : last.photo && !last.text ? "📷 Photo" : (last.fromId === R.myId ? "You: " : "") + last.text;
+  const preview = typing ? "typing…" : !last ? `About: ${c.title}`
+    : last.offer != null ? (last.fromId === R.myId ? "You offered " : "Offered ") + R.money(last.offer)
+      : last.photo && !last.text ? (last.fromId === R.myId ? "You sent a photo" : "Sent a photo") : (last.fromId === R.myId ? "You: " : "") + last.text;
   return (
-    <button className={`glass bouncy row ${unread ? "hl" : ""}`} style={{ width: "100%", textAlign: "left", gap: 12, padding: 14 }} onClick={onClick}>
-      <span style={{ position: "relative", width: 58, height: 58, flex: "none" }}>
-        <span style={{ display: "block", width: 54, height: 54, borderRadius: 16, overflow: "hidden" }}>{l ? <ListingImage l={l} /> : <Avatar name={name} size={54} />}</span>
-        <span style={{ position: "absolute", right: 0, bottom: 0 }}><Avatar name={name} size={24} photo={R.otherPhoto(c)} /></span>
+    <button className="ms-conv bouncy" onClick={onClick}>
+      <span style={{ position: "relative", flex: "none" }}>
+        <Avatar name={name} size={58} photo={R.otherPhoto(c)} />
+        {l && <span className="ms-conv-thumb"><ListingImage l={l} /></span>}
       </span>
-      <span className="grow">
-        <span className="row"><span className="t-md grow clamp1">{name}</span>{last && <span className="tiny lo">{chatTime(last.at)}</span>}</span>
-        <span className="label redl clamp1" style={{ display: "block" }}>{c.title}</span>
-        <span className="row" style={{ gap: 8 }}>
-          <span className="grow clamp1" style={{ color: unread || typing ? "var(--hi)" : "var(--mid)" }}>{preview}</span>
-          {unread > 0 && <span style={{ minWidth: 22, height: 22, borderRadius: 11, background: "var(--red)", display: "grid", placeItems: "center", fontSize: 12, fontWeight: 700 }}>{unread}</span>}
-        </span>
+      <span className="grow" style={{ minWidth: 0 }}>
+        <div className="clamp1" style={{ fontSize: 17, fontWeight: unread ? 800 : 600 }}>{name}</div>
+        <div className="row" style={{ gap: 4, color: unread || typing ? "var(--hi)" : "var(--lo)", fontWeight: unread ? 700 : 400, fontSize: 15 }}>
+          <span className="clamp1" style={{ minWidth: 0 }}>{preview}</span>
+          {last && <span style={{ flex: "none" }}>· {chatTime(last.at)}</span>}
+        </div>
       </span>
+      {unread && <span className="ms-dot" />}
     </button>
   );
+}
+
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|‍|️){1,8}$/u;
+const GROUP_GAP = 3 * 60000;   // messages closer than this join into one group
+const TIME_GAP = 15 * 60000;   // a time label appears after a pause this long
+
+function stampLabel(at: number) {
+  const d = new Date(at), now = new Date();
+  const t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return t;
+  if (now.getTime() - at < 6 * 86400000) return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${t}`;
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${t}`;
+}
+
+function PhotoIcon() {
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-1 16H6a.5.5 0 0 1-.4-.8l3-4a.5.5 0 0 1 .8 0l2.1 2.8 3.1-4.1a.5.5 0 0 1 .8 0l3 4a.5.5 0 0 1-.4.8zM8.5 10A1.5 1.5 0 1 1 8.5 7a1.5 1.5 0 0 1 0 3z" /></svg>;
 }
 
 export function ChatScreen({ id }: { id: string }) {
@@ -75,82 +93,113 @@ export function ChatScreen({ id }: { id: string }) {
 
   if (!c) return <div className="topbar"><CircleBtn label="Back" onClick={nav.pop}><IconBack /></CircleBtn></div>;
   const name = R.otherName(c);
+  const photo = R.otherPhoto(c);
   const l = R.listing(c.listingId);
   const iAmSeller = l?.sellerId === R.myId;
   const quick = iAmSeller
     ? ["Yes, it's available 👍🏾", "Price is fixed, sorry.", "Where can we meet?", "I can deliver."]
     : ["Is this still available?", "What's your last price?", "Where can we meet?", "Can you deliver?"];
   const send = () => { if (draft.trim()) { R.sendMessage(id, draft); setDraft(""); } };
+  // my newest message the other person has seen (Messenger shows their little face under it)
+  const mine = msgs.filter((m) => m.fromId === R.myId);
+  const lastSeenId = [...mine].reverse().find((m) => R.seenByOther(id, m.at))?.id;
+  const lastMineId = mine[mine.length - 1]?.id;
 
   return (
-    <>
-      <Backdrop />
-      <div className="row" style={{ gap: 10, padding: "10px 12px", background: "rgba(10,21,52,.9)", position: "relative", zIndex: 2 }}>
-        <CircleBtn label="Back" onClick={nav.pop}><IconBack /></CircleBtn>
-        <Avatar name={name} size={42} photo={R.otherPhoto(c)} />
-        <span className="grow">
-          <div className="t-md clamp1">{name}</div>
-          <div className="tiny clamp1" style={{ color: typing ? "var(--mint)" : "var(--lo)" }}>{typing ? "typing…" : c.title}</div>
-        </span>
-        <CircleBtn label="Call" onClick={() => openDial(R.otherPhone(c))}><IconPhone size={20} /></CircleBtn>
-        <CircleBtn label="WhatsApp" onClick={() => openWhatsApp(R.otherPhone(c))}><span style={{ fontSize: 16 }}>🟢</span></CircleBtn>
-      </div>
-      <Stripes h={3} style={{ position: "relative", zIndex: 2 }} />
+    <div className="ms">
+      <header className="ms-head">
+        <button className="ms-icon bouncy" aria-label="Back" onClick={nav.pop}><IconBack /></button>
+        <button className="row grow" style={{ gap: 10, textAlign: "left", minWidth: 0 }} onClick={() => l && nav.push({ name: "seller", id: R.otherId(c) })}>
+          <Avatar name={name} size={40} photo={photo} />
+          <span style={{ minWidth: 0 }}>
+            <div className="ms-name clamp1">{name}</div>
+            <div className={`ms-sub clamp1 ${typing ? "on" : ""}`}>{typing ? "typing…" : c.title}</div>
+          </span>
+        </button>
+        <button className="ms-icon bouncy" aria-label="Call" onClick={() => openDial(R.otherPhone(c))}><IconPhone size={22} /></button>
+        <button className="ms-icon bouncy" aria-label="WhatsApp" onClick={() => openWhatsApp(R.otherPhone(c))}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.7-.1 1.2z" /></svg>
+        </button>
+      </header>
+
       {l && (
-        <div className="row bouncy" style={{ gap: 12, padding: "10px 14px", background: "rgba(10,21,52,.8)", position: "relative", zIndex: 2 }} onClick={() => nav.push({ name: "listing", id: l.id })}>
-          <span style={{ width: 46, height: 46, borderRadius: 12, overflow: "hidden", flex: "none" }}><ListingImage l={l} /></span>
-          <span className="grow">
-            <div className="t-sm clamp1">{l.title}</div>
-            <div className="t-sm" style={{ color: l.status === "Sold" ? "var(--red-light)" : "var(--mint)" }}>{R.money(l.price)}{l.status === "Sold" ? "  ·  SOLD" : ""}</div>
+        <button className="ms-item bouncy" onClick={() => nav.push({ name: "listing", id: l.id })}>
+          <span className="ms-item-img"><ListingImage l={l} /></span>
+          <span className="grow" style={{ minWidth: 0, textAlign: "left" }}>
+            <div className="clamp1" style={{ fontWeight: 600 }}>{l.title}</div>
+            <div className="small" style={{ color: l.status === "Sold" ? "var(--red-light)" : "var(--mint)", fontWeight: 700 }}>{R.money(l.price)}{l.status === "Sold" ? " · SOLD" : ""}</div>
           </span>
           {!iAmSeller && l.status === "Active" && (
-            <button className="bouncy t-sm" style={{ background: "var(--red)", borderRadius: 999, padding: "7px 12px" }} onClick={(e) => { e.stopPropagation(); setOfferOpen(true); }}>💰 Offer</button>
+            <span className="ms-offer" onClick={(e) => { e.stopPropagation(); setOfferOpen(true); }}>Make offer</span>
           )}
-        </div>
+        </button>
       )}
 
-      <div className="scroll" ref={list} style={{ padding: 14 }}>
-        <div className="center" style={{ marginBottom: 10 }}>
-          <span className="tiny lo" style={{ display: "inline-block", borderRadius: 12, background: "rgba(255,255,255,.08)", padding: "8px 12px" }}>
-            🔒 Chat about "{c.title}". Meet in a public place and pay only after you see the item.
-          </span>
+      <div className="ms-list" ref={list}>
+        <div className="ms-intro">
+          <Avatar name={name} size={84} photo={photo} />
+          <div className="ms-intro-name">{name}</div>
+          <div className="small lo">RackIt · {c.title}</div>
+          <div className="tiny lo" style={{ marginTop: 10, maxWidth: 260 }}>🔒 Meet in a public place and pay only after you see the item.</div>
         </div>
+
         {msgs.map((m, i) => {
-          const mine = m.fromId === R.myId;
-          const next = msgs[i + 1];
-          const showTime = !next || next.fromId !== m.fromId || next.at - m.at > 5 * 60000 || (mine && !msgs.slice(i + 1).some((x) => x.fromId === R.myId));
+          const prev = msgs[i - 1], next = msgs[i + 1];
+          const me = m.fromId === R.myId;
+          const showStamp = !prev || m.at - prev.at > TIME_GAP;
+          const joinPrev = !showStamp && !!prev && prev.fromId === m.fromId && m.at - prev.at < GROUP_GAP;
+          const joinNext = !!next && next.fromId === m.fromId && next.at - m.at < GROUP_GAP && next.at - m.at <= TIME_GAP;
+          const big = !m.photo && m.offer == null && EMOJI_ONLY.test(m.text.trim());
+          const shape = `${me ? "me" : "them"}${joinPrev ? " jp" : ""}${joinNext ? " jn" : ""}`;
           return (
-            <div key={m.id} className={`bubble-row ${mine ? "me" : "them"}`} style={{ marginTop: 6 }}>
-              <div className={`bubble ${m.offer != null ? "offer" : mine ? "me" : "them"}`} style={m.photo ? { padding: 6 } : undefined}>
-                {m.offer != null && (
-                  <div style={{ padding: "12px 16px" }}>
-                    <div className="label" style={{ color: "rgba(255,255,255,.85)" }}>{mine ? "💰 You offered" : "💰 Offer received"}</div>
-                    <div style={{ fontSize: 24, fontWeight: 700 }}>{R.money(m.offer)}</div>
-                  </div>
-                )}
-                {m.photo && <div style={{ width: 220, height: 220, borderRadius: 16, overflow: "hidden" }}><Photo src={m.photo} /></div>}
-                {m.text && <div className="txt">{m.text}</div>}
+            <div key={m.id}>
+              {showStamp && <div className="ms-stamp">{stampLabel(m.at)}</div>}
+              <div className={`ms-row ${me ? "me" : "them"}`} style={{ marginTop: joinPrev ? 2 : 8 }}>
+                {!me && <span className="ms-ava">{!joinNext && <Avatar name={name} size={28} photo={photo} />}</span>}
+                {big ? <div className="ms-emoji">{m.text}</div>
+                  : m.offer != null ? (
+                    <div className={`ms-bubble offer ${shape}`}>
+                      <div className="tiny" style={{ opacity: 0.85 }}>{me ? "💰 You offered" : "💰 Offer"}</div>
+                      <div style={{ fontSize: 26, fontWeight: 800 }}>{R.money(m.offer)}</div>
+                    </div>
+                  ) : m.photo ? (
+                    <div className={`ms-photo ${shape}`}><Photo src={m.photo} />{m.text && <div className="ms-cap">{m.text}</div>}</div>
+                  ) : <div className={`ms-bubble ${shape}`}>{m.text}</div>}
               </div>
-              {showTime && <div className="tiny lo" style={{ margin: "3px 6px 4px" }}>{chatTime(m.at)}{mine ? (R.seenByOther(id, m.at) ? "  · Seen" : "  ✓") : ""}</div>}
+              {me && m.id === lastSeenId && <div className="ms-seen"><Avatar name={name} size={15} photo={photo} /></div>}
+              {me && m.id === lastMineId && m.id !== lastSeenId && <div className="ms-sent">Sent</div>}
             </div>
           );
         })}
-        {typing && <div style={{ marginTop: 6 }}><span className="typing"><i /><i /><i /></span></div>}
+
+        {typing && (
+          <div className="ms-row them" style={{ marginTop: 8 }}>
+            <span className="ms-ava"><Avatar name={name} size={28} photo={photo} /></span>
+            <span className="ms-typing"><i /><i /><i /></span>
+          </div>
+        )}
       </div>
 
       {msgs.length < 4 && (
-        <div className="chip-row" style={{ padding: "8px 12px", position: "relative", zIndex: 2 }}>
-          {quick.map((q) => <Chip key={q} label={q} on={false} onClick={() => R.sendMessage(id, q)} />)}
+        <div className="ms-quick">
+          {quick.map((q) => <button key={q} className="bouncy" onClick={() => R.sendMessage(id, q)}>{q}</button>)}
         </div>
       )}
-      <div className="composer">
-        <button className="send bouncy" style={{ color: "var(--hi)" }} aria-label="Send photo" onClick={attach}>＋</button>
+
+      <div className="ms-compose">
+        <button className="ms-icon bouncy" aria-label="Send photo" onClick={attach}><PhotoIcon /></button>
+        {!iAmSeller && l?.status === "Active" && (
+          <button className="ms-icon bouncy" aria-label="Make an offer" style={{ fontSize: 20 }} onClick={() => setOfferOpen(true)}>💰</button>
+        )}
         {pickerEl}
-        <textarea rows={1} value={draft} placeholder="Type a message…" aria-label="Message" onChange={(e) => { setDraft(e.target.value.slice(0, 1000)); R.typingIn(id); }}
+        <textarea rows={1} value={draft} placeholder="Aa" aria-label="Message"
+          onChange={(e) => { setDraft(e.target.value.slice(0, 1000)); R.typingIn(id); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
-        <button className={`send bouncy ${draft.trim() ? "on" : ""}`} aria-label="Send" onClick={send}><IconSend size={20} /></button>
+        {draft.trim()
+          ? <button className="ms-icon bouncy" aria-label="Send" onClick={send}><IconSend size={24} /></button>
+          : <button className="ms-icon bouncy" aria-label="Send a thumbs up" style={{ fontSize: 26 }} onClick={() => R.sendMessage(id, "👍🏾")}>👍🏾</button>}
       </div>
       {offerOpen && l && <OfferDialog l={l} onDismiss={() => setOfferOpen(false)} onSend={(usd) => { setOfferOpen(false); R.sendMessage(id, "", null, usd); }} />}
-    </>
+    </div>
   );
 }

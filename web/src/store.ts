@@ -1,13 +1,13 @@
 // Data store and auth, ported from the Android app's Repo.kt. Saved in localStorage (photos in IndexedDB).
 import { useSyncExternalStore } from "react";
 import {
-  Conversation, Listing, Message, SellerReview, User, categories, seedListings, seedReviews, sellers,
+  Conversation, Listing, Message, SellerReview, User, categories,
 } from "./seed";
 import { deletePhoto, getLocalBlob } from "./photos";
 import * as C from "./cloud";
 
 const CLOUD = C.CLOUD;
-const newId = (prefix: string) => (CLOUD ? crypto.randomUUID() : prefix + Date.now());
+const newId = (_prefix: string) => crypto.randomUUID();
 
 const KEY = "rackit_web_v1";
 
@@ -28,7 +28,7 @@ interface State {
 
 function fresh(): State {
   return {
-    users: [], listings: CLOUD ? [] : seedListings(Date.now()), reviews: CLOUD ? [] : [...seedReviews], favorites: [], conversations: [],
+    users: [], listings: [], reviews: [], favorites: [], conversations: [],
     messages: [], lastRead: {}, recentSearches: [], currentUserId: null, currency: "LRD", lrdRate: 185, onboarded: false,
   };
 }
@@ -37,21 +37,16 @@ const PREFS = ["currency", "lrdRate", "onboarded", "recentSearches"] as const;
 
 function load(): State {
   try {
-    if (CLOUD) {
-      // Cloud mode: only this browser's preferences are kept locally; data comes from Supabase.
-      const p = JSON.parse(localStorage.getItem(KEY + "_prefs") || "{}");
-      return { ...fresh(), ...p };
-    }
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return fresh();
-    return { ...fresh(), ...JSON.parse(raw) };
+    // Only this browser's preferences are kept locally; all data comes from Supabase.
+    const p = JSON.parse(localStorage.getItem(KEY + "_prefs") || "{}");
+    return { ...fresh(), ...p };
   } catch {
     return fresh();
   }
 }
 
 let s: State = load();
-if (!CLOUD && s.currentUserId && !s.users.some((u) => u.id === s.currentUserId)) s.currentUserId = null;
+localStorage.removeItem(KEY); // old offline data from earlier versions
 export const typing: Record<string, boolean> = {};
 
 let version = 0;
@@ -62,8 +57,7 @@ function emit() {
 }
 function save() {
   try {
-    if (CLOUD) localStorage.setItem(KEY + "_prefs", JSON.stringify(Object.fromEntries(PREFS.map((k) => [k, s[k]]))));
-    else localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(KEY + "_prefs", JSON.stringify(Object.fromEntries(PREFS.map((k) => [k, s[k]]))));
   } catch {
     /* storage full or blocked: keep working in memory */
   }
@@ -95,17 +89,9 @@ export interface SellerInfo {
   memberSince: string; replies: string; verified: boolean;
 }
 
-const demoReplies = [
-  "Hello! Yes, it's still available 👍🏾",
-  "The price is fair, but I can reduce small for you.",
-  "We can meet at a busy place in daytime. Where are you?",
-  "Okay, I'll keep it for you until evening.",
-  "Thank you! I'll call you when I'm close.",
-];
-
 export const R = {
   get state() { return s; },
-  /** true when connected to Supabase (shared data); false in offline demo mode */
+  /** true when Supabase keys are set; without them the app shows a setup screen */
   get cloud() { return CLOUD; },
   /** false while the first cloud load is running */
   get ready() { return C.ready.value; },
@@ -132,38 +118,20 @@ export const R = {
   // ---------- auth ----------
   phoneTaken(phone: string) { return s.users.some((u) => u.phone === digits(phone)); },
   async signUp(name: string, phone: string, pin: string, county: string, area: string, photo: string | null): Promise<string | null> {
-    if (CLOUD) {
-      const err = await C.signUp(name, phone, pin, county, area, null);
-      if (err || !photo) return err;
-      // the photo was picked before the account existed: upload it now
-      const blob = await getLocalBlob(photo);
-      const urlRef = blob ? await C.uploadPhoto(blob) : null;
-      if (urlRef) R.setProfilePhoto(urlRef);
-      return null;
-    }
     const ph = digits(phone);
     if (!name.trim()) return "Please enter your name";
     if (ph.length < 7) return "Please enter a valid phone number";
     if (pin.length !== 4) return "PIN must be 4 digits";
-    if (s.users.some((u) => u.phone === ph)) return "This number already has an account. Log in instead.";
-    const u: User = {
-      id: "u" + Date.now(), name: name.trim(), phone: ph, pinHash: await sha256(`${ph}:${pin}:rackit`),
-      county, area: area.trim() || county, photo, createdAt: Date.now(),
-    };
-    s.users.push(u);
-    s.currentUserId = u.id;
-    save();
+    const err = await C.signUp(name, phone, pin, county, area, null);
+    if (err || !photo) return err;
+    // the photo was picked before the account existed: upload it now
+    const blob = await getLocalBlob(photo);
+    const urlRef = blob ? await C.uploadPhoto(blob) : null;
+    if (urlRef) R.setProfilePhoto(urlRef);
     return null;
   },
   async login(phone: string, pin: string): Promise<string | null> {
-    if (CLOUD) return C.login(phone, pin);
-    const ph = digits(phone);
-    const u = s.users.find((x) => x.phone === ph);
-    if (!u) return "No account found for this number. Sign up first.";
-    if (u.pinHash !== (await sha256(`${ph}:${pin}:rackit`))) return "Wrong PIN. Try again.";
-    s.currentUserId = u.id;
-    save();
-    return null;
+    return C.login(phone, pin);
   },
   logout() {
     if (CLOUD) {
@@ -191,13 +159,11 @@ export const R = {
 
   // ---------- sellers ----------
   seller(id: string): SellerInfo | null {
-    const sd = sellers.find((x) => x.id === id);
-    if (sd) return { ...sd, photo: null };
     const u = s.users.find((x) => x.id === id);
     if (!u) return null;
     return {
       id: u.id, name: u.name, phone: u.phone, area: u.area, county: u.county, photo: u.photo,
-      memberSince: String(new Date(u.createdAt || Date.now()).getFullYear()), replies: "within a few hours", verified: !CLOUD,
+      memberSince: String(new Date(u.createdAt || Date.now()).getFullYear()), replies: "within a few hours", verified: false,
     };
   },
   sellerRating(id: string): [number, number] {
@@ -342,41 +308,9 @@ export const R = {
     c.updatedAt = now;
     s.lastRead[`${convId}|${R.myId}`] = now;
     save();
-    if (CLOUD) { C.insertMessage(msg); return; }
-    const other = R.otherId(c);
-    if (!s.users.some((u) => u.id === other)) {
-      // Demo: sample sellers answer automatically, like in the app.
-      let reply: string;
-      if (offerUsd != null) {
-        const l = R.listing(c.listingId);
-        reply = l && offerUsd >= Math.floor(l.price * 0.85)
-          ? `Deal! ${R.money(offerUsd)} is okay. When can we meet? 🤝🏾`
-          : `Hmm, that's too low. My last price is ${R.money(l ? Math.floor(l.price * 0.9) : offerUsd)}.`;
-      } else {
-        reply = demoReplies[s.messages.filter((m) => m.convId === convId && m.fromId === other).length % demoReplies.length];
-      }
-      setTimeout(() => { typing[convId] = true; emit(); }, 900);
-      setTimeout(() => {
-        typing[convId] = false;
-        const t = Date.now();
-        s.messages.push({ id: `m${t}_${s.messages.length}`, convId, fromId: other, text: reply, photo: null, offer: null, at: t });
-        const cc = R.conversation(convId);
-        if (cc) cc.updatedAt = t;
-        save();
-      }, 2600);
-    }
-  },
-
-  resetDemo() {
-    if (CLOUD) return;
-    s.listings = [...s.listings.filter((l) => !l.sellerId.startsWith("seed_")), ...seedListings(Date.now())];
-    s.reviews = [...seedReviews];
-    s.conversations = [];
-    s.messages = [];
-    s.lastRead = {};
-    save();
+    C.insertMessage(msg);
   },
 };
 
-// Connect to Supabase when it is configured (restores a saved sign-in and loads live data).
+// Connect to Supabase (restores a saved sign-in and loads live data).
 if (CLOUD) C.attach({ s: () => s as unknown as C.CloudState, emit });

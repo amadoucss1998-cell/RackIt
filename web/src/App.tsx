@@ -14,8 +14,19 @@ import { SellScreen, PostedScreen } from "./screens/Sell";
 import { MessagesTab, ChatScreen } from "./screens/Chat";
 import { ProfileTab, EditProfileScreen, SafetyScreen } from "./screens/Profile";
 
+function NotConnected() {
+  return (
+    <div className="col" style={{ padding: 32, gap: 16, justifyContent: "center", minHeight: "100%", textAlign: "center" }}>
+      <div style={{ fontSize: 56 }}>🔌</div>
+      <h2 className="t-lg">RackIt is almost live</h2>
+      <p className="mid">The database isn't connected yet. Add <b>VITE_SUPABASE_URL</b> and <b>VITE_SUPABASE_ANON_KEY</b> in Vercel → Settings → Environment Variables, then redeploy.</p>
+    </div>
+  );
+}
+
 export default function App() {
   useStore();
+  if (!R.cloud) return <div className="shell"><div className="screen"><NotConnected /></div></div>;
   const [splashDone, setSplashDone] = useState(false);
   const user = R.currentUser;
   const key = !splashDone || !R.ready ? "splash" : !R.state.onboarded ? "onboarding" : !user ? "auth" : "main:" + user.id;
@@ -182,7 +193,7 @@ function Login({ onBack }: { onBack: () => void }) {
           <Field value={pin} onChange={(v) => { setPin(pinFilter(v)); setError(null); }} label="4-digit PIN" type="password" inputMode="numeric" />
           <ErrorText error={error} />
           <GradButton disabled={phone.length < 7 || pin.length !== 4} style={{ width: "100%" }} onClick={async () => setError(await R.login(phone, pin))}>Log in</GradButton>
-          <div className="small lo">{R.cloud ? "Use the phone number and PIN you signed up with." : "Your account is saved in this browser. Forgot your PIN? Create a new account with a different number."}</div>
+          <div className="small lo">Use the phone number and PIN you signed up with.</div>
         </div>
       </div>
     </>

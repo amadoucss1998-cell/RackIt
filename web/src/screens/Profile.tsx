@@ -71,7 +71,6 @@ export function ProfileTab() {
         <div className="pad">
           <div className="glass tight">
             <SettingRow emoji="ℹ️" title="About RackIt" subtitle="Version 1.0 · Built by Freedom Studio" onClick={() => setDialog("about")} />
-            {!R.cloud && <SettingRow emoji="🔄" title="Reset demo data" subtitle="Restore the sample listings" onClick={() => setDialog("reset")} />}
             <SettingRow emoji="🚪" title="Log out" subtitle="Log back in with your phone and PIN" danger onClick={() => setDialog("logout")} />
           </div>
         </div>
@@ -86,12 +85,7 @@ export function ProfileTab() {
       {dialog === "about" && (
         <Dialog title="About RackIt" confirm="Close" cancel={null} onDismiss={() => setDialog(null)} onConfirm={() => setDialog(null)}>
           <p className="mid" style={{ margin: 0 }}>RackIt is Liberia's marketplace for second-hand and used items. Sell what you don't need and buy for less from people near you.</p>
-          <p className="mid">{R.cloud ? "Listings, chats and accounts are shared live with everyone on RackIt." : "Demo mode: accounts and listings are kept in this browser only."}</p>
-        </Dialog>
-      )}
-      {dialog === "reset" && (
-        <Dialog title="Reset demo data?" confirm="Reset" onDismiss={() => setDialog(null)} onConfirm={() => { R.resetDemo(); setDialog(null); }}>
-          <div className="mid">Restores the sample listings and clears chats. Your account and your own listings are kept.</div>
+          <p className="mid">Listings, chats and accounts are shared live with everyone on RackIt.</p>
         </Dialog>
       )}
       {dialog === "logout" && (

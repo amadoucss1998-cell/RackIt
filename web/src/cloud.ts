@@ -27,7 +27,7 @@ const emit = () => ctx!.emit();
 
 // ---------- auth helpers ----------
 // Supabase signs people in with an email + password. RackIt uses phone + password, so the phone number becomes a
-// private login address. Turn OFF "Confirm email" in Supabase.
+// private login address.
 const digits = (p: string) => p.replace(/\D/g, "");
 const loginEmail = (phone: string) => `${digits(phone)}@phone.rackit.app`;
 
@@ -165,16 +165,19 @@ export async function attach(c: { s: () => CloudState; emit: () => void }) {
 
 // ---------- auth ----------
 export async function signUp(name: string, phone: string, pin: string, county: string, area: string, photo: string | null): Promise<string | null> {
-  const { data, error } = await sb!.auth.signUp({
-    email: loginEmail(phone), password: pin,
-    options: { data: { name: name.trim(), phone: digits(phone), county, area: area.trim() || county } },
+  // Accounts are created by the "signup" Edge Function so they work straight away (no confirmation email).
+  const { data: res, error: fnErr } = await sb!.functions.invoke("signup", {
+    body: { name: name.trim(), phone: digits(phone), password: pin, county, area: area.trim() || county },
   });
-  if (error) return /registered|exists/i.test(error.message) ? "This number already has an account. Log in instead." : error.message;
-  if (!data.session) return "Sign-up needs one more setting: in Supabase, turn off \"Confirm email\" (Authentication → Sign In / Providers → Email).";
-  const uid = data.user!.id;
-  S().currentUserId = uid;
-  if (photo) await sb!.from("profiles").update({ photo_url: photo }).eq("id", uid);
-  try { await loadAll(); subscribe(); } catch (e) { fail("load RackIt", e); }
+  if (fnErr) {
+    let msg = "Couldn't create the account. Check your internet and try again.";
+    try { const j = await (fnErr as { context?: Response }).context?.json(); if (j?.error) msg = j.error; } catch { /* keep default */ }
+    return msg;
+  }
+  if (res?.error) return res.error;
+  const err = await login(phone, pin);
+  if (err) return err;
+  if (photo) await sb!.from("profiles").update({ photo_url: photo }).eq("id", S().currentUserId!);
   return null;
 }
 

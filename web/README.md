@@ -22,7 +22,7 @@ RackIt needs a free Supabase project (without it the site shows a setup screen).
 
 1. Go to https://supabase.com, sign in, and click **New project** (free plan is fine). Pick a region close to Liberia (e.g. Frankfurt or London).
 2. Open **SQL Editor → New query**, paste everything from `web/supabase/schema.sql`, and click **Run**. This creates the tables, security rules, live updates and the `photos` storage bucket.
-3. Open **Authentication → Sign In / Providers → Email** and turn **off "Confirm email"**. (RackIt signs people in with phone + password, which Supabase stores as a private email login.)
+3. Deploy the sign-up function: `supabase functions deploy signup --no-verify-jwt` (code in `web/supabase/functions/signup`). It creates phone + password accounts that work straight away, with no confirmation email.
 4. Open **Project Settings → API** and copy the **Project URL** and the **anon / publishable key**.
 5. In Vercel open your RackIt project → **Settings → Environment Variables** and add:
    - `VITE_SUPABASE_URL` = the Project URL

@@ -221,3 +221,12 @@ do $$ begin
     using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
 exception when duplicate_object then null;
 end $$;
+
+-- ============================================================
+-- Trigger functions are internal: nobody calls them over the API
+-- ============================================================
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.sync_favorites_count() from public, anon, authenticated;
+revoke execute on function public.touch_conversation() from public, anon, authenticated;
+revoke execute on function public.increment_listing_views(uuid) from public, anon;
+grant execute on function public.increment_listing_views(uuid) to authenticated;

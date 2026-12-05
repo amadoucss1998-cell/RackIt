@@ -116,12 +116,14 @@ export const R = {
 
   // ---------- auth ----------
   phoneTaken(phone: string) { return s.users.some((u) => u.phone === digits(phone)); },
-  async signUp(name: string, phone: string, pin: string, county: string, area: string, photo: string | null): Promise<string | null> {
+  async signUp(name: string, phone: string, pin: string, county: string, area: string, photo: string | null, question: string, answer: string): Promise<string | null> {
     const ph = digits(phone);
     if (!name.trim()) return "Please enter your name";
     if (ph.length < 7) return "Please enter a valid phone number";
     if (pin.length < 8) return "Password must be at least 8 characters";
-    const err = await C.signUp(name, phone, pin, county, area, null);
+    if (!question) return "Please choose a security question";
+    if (answer.trim().length < 2) return "Please answer your security question";
+    const err = await C.signUp(name, phone, pin, county, area, null, question, answer);
     if (err || !photo) return err;
     // the photo was picked before the account existed: upload it now
     const blob = await getLocalBlob(photo);
@@ -132,6 +134,10 @@ export const R = {
   async login(phone: string, pin: string): Promise<string | null> {
     return C.login(phone, pin);
   },
+  securityQuestions: C.SECURITY_QUESTIONS,
+  recoveryQuestion: C.recoveryQuestion,
+  resetPassword: C.resetPassword,
+  setRecovery: C.setRecovery,
   logout() {
     if (CLOUD) {
       C.logout();

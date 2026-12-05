@@ -214,17 +214,43 @@ export async function attach(c: { s: () => CloudState; emit: () => void }) {
 }
 
 // ---------- auth ----------
-export async function signUp(name: string, phone: string, pin: string, county: string, area: string, photo: string | null): Promise<string | null> {
-  // Accounts are created by the "signup" Edge Function so they work straight away (no confirmation email).
-  const { data: res, error: fnErr } = await sb!.functions.invoke("signup", {
-    body: { name: name.trim(), phone: digits(phone), password: pin, county, area: area.trim() || county },
-  });
-  if (fnErr) {
-    let msg = "Couldn't create the account. Check your internet and try again.";
-    try { const j = await (fnErr as { context?: Response }).context?.json(); if (j?.error) msg = j.error; } catch { /* keep default */ }
-    return msg;
+export const SECURITY_QUESTIONS = [
+  "What is your mother's first name?",
+  "What town or village were you born in?",
+  "What was the name of your first school?",
+  "What is your best friend's name?",
+  "What is your favourite food?",
+];
+
+/** Calls an Edge Function; returns [data, errorMessage]. */
+async function callFn<T = Record<string, unknown>>(name: string, body: Record<string, unknown>): Promise<[T | null, string | null]> {
+  const { data, error } = await sb!.functions.invoke(name, { body });
+  if (error) {
+    let msg = "Something went wrong. Check your internet and try again.";
+    try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) msg = j.error; } catch { /* keep default */ }
+    return [null, msg];
   }
-  if (res?.error) return res.error;
+  if (data?.error) return [null, data.error];
+  return [data as T, null];
+}
+
+export async function recoveryQuestion(phone: string): Promise<[string | null, string | null]> {
+  const [d, err] = await callFn<{ question: string }>("recover", { action: "question", phone: digits(phone) });
+  return [d?.question ?? null, err];
+}
+export async function resetPassword(phone: string, answer: string, password: string): Promise<string | null> {
+  const [, err] = await callFn("recover", { action: "reset", phone: digits(phone), answer, password });
+  return err ?? login(phone, password);
+}
+export async function setRecovery(question: string, answer: string): Promise<string | null> {
+  const [, err] = await callFn("recover", { action: "set", question, answer });
+  return err;
+}
+
+export async function signUp(name: string, phone: string, pin: string, county: string, area: string, photo: string | null, question = "", answer = ""): Promise<string | null> {
+  // Accounts are created by the "signup" Edge Function so they work straight away (no confirmation email).
+  const [, fnErr] = await callFn("signup", { name: name.trim(), phone: digits(phone), password: pin, county, area: area.trim() || county, question, answer });
+  if (fnErr) return fnErr;
   const err = await login(phone, pin);
   if (err) return err;
   if (photo) await sb!.from("profiles").update({ photo_url: photo }).eq("id", S().currentUserId!);

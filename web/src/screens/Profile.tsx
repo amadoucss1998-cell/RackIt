@@ -4,7 +4,7 @@ import { counties } from "../seed";
 import { deletePhoto } from "../photos";
 import {
   Avatar, Backdrop, Chip, CurrencyToggle, Dialog, EmptyState, Field, FieldLabel, GhostButton, GradButton, IconEdit, ListingGrid,
-  RatingStars, SectionHeader, Segmented, Stagger, TopBar, useNav, useSinglePhotoPicker,
+  RatingStars, SectionHeader, Segmented, Stagger, TopBar, toast, useNav, useSinglePhotoPicker, SecurityQuestionPicker,
 } from "../ui";
 
 export function ProfileTab() {
@@ -13,6 +13,9 @@ export function ProfileTab() {
   const user = R.currentUser;
   const [seg, setSeg] = useState(0);
   const [dialog, setDialog] = useState<string | null>(null);
+  const [secQ, setSecQ] = useState("");
+  const [secA, setSecA] = useState("");
+  const [secErr, setSecErr] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState(String(R.state.lrdRate));
   const [pick, pickerEl] = useSinglePhotoPicker((ref) => { if (user?.photo) deletePhoto(user.photo); R.setProfilePhoto(ref); });
   if (!user) return null;
@@ -65,6 +68,7 @@ export function ProfileTab() {
             <SettingRow emoji="✏️" title="Edit profile" subtitle="Name, county and town" onClick={() => nav.push({ name: "editProfile" })} />
             <SettingRow emoji="💱" title="Currency" subtitle={R.state.currency === "LRD" ? "Liberian dollar (L$)" : "US dollar ($)"} onClick={() => R.toggleCurrency()} />
             <SettingRow emoji="📈" title="Exchange rate" subtitle={`US$1 = L$${R.state.lrdRate}`} onClick={() => { setRateDraft(String(R.state.lrdRate)); setDialog("rate"); }} />
+            <SettingRow emoji="🔑" title="Security question" subtitle="Used to reset a forgotten password" onClick={() => { setSecQ(""); setSecA(""); setSecErr(null); setDialog("security"); }} />
             <SettingRow emoji="🛡️" title="Safety tips" subtitle="How to buy and sell safely" onClick={() => nav.push({ name: "safety" })} />
           </div>
         </div>
@@ -86,6 +90,17 @@ export function ProfileTab() {
         <Dialog title="About RackIt" confirm="Close" cancel={null} onDismiss={() => setDialog(null)} onConfirm={() => setDialog(null)}>
           <p className="mid" style={{ margin: 0 }}>RackIt is Liberia's marketplace for second-hand and used items. Sell what you don't need and buy for less from people near you.</p>
           <p className="mid">Listings, chats and accounts are shared live with everyone on RackIt.</p>
+        </Dialog>
+      )}
+      {dialog === "security" && (
+        <Dialog title="Security question" confirm="Save" onDismiss={() => setDialog(null)} onConfirm={async () => {
+          const err = !secQ ? "Please choose a question" : secA.trim().length < 2 ? "Please type an answer" : await R.setRecovery(secQ, secA);
+          if (err) return setSecErr(err);
+          setDialog(null);
+          toast("Security question saved");
+        }}>
+          <SecurityQuestionPicker question={secQ} answer={secA} onQuestion={(q) => { setSecQ(q); setSecErr(null); }} onAnswer={(a) => { setSecA(a); setSecErr(null); }} />
+          {secErr && <div className="small" style={{ color: "var(--red-light)", marginTop: 8 }}>{secErr}</div>}
         </Dialog>
       )}
       {dialog === "logout" && (

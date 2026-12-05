@@ -230,3 +230,18 @@ revoke execute on function public.sync_favorites_count() from public, anon, auth
 revoke execute on function public.touch_conversation() from public, anon, authenticated;
 revoke execute on function public.increment_listing_views(uuid) from public, anon;
 grant execute on function public.increment_listing_views(uuid) to authenticated;
+
+-- ============================================================
+-- Security question for "Forgot password" (only the Edge Functions use it)
+-- ============================================================
+create table if not exists public.account_recovery (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  question text not null,
+  answer_hash text not null,
+  salt text not null,
+  failed_attempts integer not null default 0,
+  locked_until timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.account_recovery enable row level security;
+revoke all on public.account_recovery from anon, authenticated;

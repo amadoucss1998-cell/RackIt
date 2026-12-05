@@ -3,7 +3,7 @@ import { R, useStore } from "./store";
 import { counties } from "./seed";
 import {
   Avatar, Backdrop, Chip, ErrorText, Field, FieldLabel, Flag, GhostButton, GradButton, IconChat, IconHome, IconPerson, IconSearch,
-  Nav, NavCtx, Screen, Stagger, StarLogo, ToastHost, TopBar, Wordmark, useNav, useSinglePhotoPicker,
+  Nav, NavCtx, Screen, Stagger, StarLogo, ToastHost, TopBar, Wordmark, toast, useNav, useSinglePhotoPicker, SecurityQuestionPicker,
 } from "./ui";
 import Hero3D from "./Hero3D";
 import { HomeTab } from "./screens/Home";
@@ -125,7 +125,7 @@ function FloatingArt({ emoji }: { emoji: string }) {
 
 // ======================= Auth =======================
 function AuthFlow() {
-  const [screen, setScreen] = useState<"welcome" | "login" | "signup">("welcome");
+  const [screen, setScreen] = useState<"welcome" | "login" | "signup" | "forgot">("welcome");
   const [dir, setDir] = useState<"fwd" | "back">("fwd");
   const go = (s: typeof screen) => { setDir(s === "welcome" ? "back" : "fwd"); setScreen(s); };
   useEffect(() => {
@@ -138,7 +138,8 @@ function AuthFlow() {
   return (
     <div key={screen} className={`screen enter-${dir}`}>
       {screen === "welcome" && <Welcome onSignUp={() => go("signup")} onLogin={() => go("login")} />}
-      {screen === "login" && <Login onBack={() => history.back()} />}
+      {screen === "login" && <Login onBack={() => history.back()} onForgot={() => go("forgot")} />}
+      {screen === "forgot" && <ForgotPassword onBack={() => history.back()} />}
       {screen === "signup" && <SignUp onBack={() => history.back()} onLogin={() => go("login")} />}
     </div>
   );
@@ -175,7 +176,7 @@ function Welcome({ onSignUp, onLogin }: { onSignUp: () => void; onLogin: () => v
 
 const phoneFilter = (v: string) => v.replace(/[^\d+]/g, "").slice(0, 15);
 
-function Login({ onBack }: { onBack: () => void }) {
+function Login({ onBack, onForgot }: { onBack: () => void; onForgot: () => void }) {
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -192,7 +193,7 @@ function Login({ onBack }: { onBack: () => void }) {
           <Field value={pin} onChange={(v) => { setPin(v); setError(null); }} label="Password" type="password" />
           <ErrorText error={error} />
           <GradButton disabled={phone.length < 7 || pin.length < 1} style={{ width: "100%" }} onClick={async () => setError(await R.login(phone, pin))}>Log in</GradButton>
-          <div className="small lo">Use the phone number and password you signed up with.</div>
+          <div className="center"><button className="redl bouncy" style={{ fontWeight: 700, padding: 8 }} onClick={onForgot}>Forgot password?</button></div>
         </div>
       </div>
     </>
@@ -207,14 +208,18 @@ function SignUp({ onBack, onLogin }: { onBack: () => void; onLogin: () => void }
   const [county, setCounty] = useState("Montserrado");
   const [area, setArea] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pick, pickerEl] = useSinglePhotoPicker(setPhoto);
   const submit = async () => {
     const err = !name.trim() ? "Please enter your name"
       : phone.replace(/\D/g, "").length < 7 ? "Please enter a valid phone number"
         : pin.length < 8 ? "Password must be at least 8 characters"
-          : pin !== pin2 ? "The two passwords don't match" : null;
-    setError(err ?? (await R.signUp(name, phone, pin, county, area, photo)));
+          : pin !== pin2 ? "The two passwords don't match"
+            : !question ? "Please choose a security question"
+              : answer.trim().length < 2 ? "Please answer your security question" : null;
+    setError(err ?? (await R.signUp(name, phone, pin, county, area, photo, question, answer)));
   };
   return (
     <>
@@ -237,10 +242,70 @@ function SignUp({ onBack, onLogin }: { onBack: () => void; onLogin: () => void }
           <FieldLabel>Your county</FieldLabel>
           <div className="chip-flow">{counties.map((c) => <Chip key={c} label={c} on={county === c} onClick={() => setCounty(c)} />)}</div>
           <Field value={area} onChange={(v) => setArea(v.slice(0, 40))} label="Town / community" placeholder="e.g. Sinkor, Paynesville, Kakata" />
+          <SecurityQuestionPicker question={question} answer={answer} onQuestion={(q) => { setQuestion(q); setError(null); }} onAnswer={(a) => { setAnswer(a); setError(null); }} />
           <ErrorText error={error} />
           <GradButton style={{ width: "100%" }} onClick={submit}>Create account</GradButton>
           <div className="small lo">By signing up you agree to trade honestly and meet buyers safely.</div>
           <div className="center"><span className="mid">Have an account? </span><button className="redl bouncy" style={{ fontWeight: 700 }} onClick={onLogin}>Log in</button></div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ForgotPassword({ onBack }: { onBack: () => void }) {
+  const [phone, setPhone] = useState("");
+  const [question, setQuestion] = useState<string | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const findQuestion = async () => {
+    setBusy(true);
+    const [q, err] = await R.recoveryQuestion(phone);
+    setBusy(false);
+    setError(err);
+    setQuestion(q);
+  };
+  const reset = async () => {
+    const err = answer.trim().length < 2 ? "Please type your answer"
+      : pw.length < 8 ? "Password must be at least 8 characters"
+        : pw !== pw2 ? "The two passwords don't match" : null;
+    if (err) return setError(err);
+    setBusy(true);
+    const e = await R.resetPassword(phone, answer, pw);
+    setBusy(false);
+    setError(e);
+    if (!e) toast("Password changed. Welcome back!");
+  };
+  return (
+    <>
+      <Backdrop />
+      <div className="scroll">
+        <TopBar title="" onBack={onBack} />
+        <div className="pad stack-sm">
+          <div style={{ fontSize: 56 }}>🔑</div>
+          <h1 className="h1" style={{ fontSize: 32 }}>Forgot password?</h1>
+          {!question ? (
+            <>
+              <div className="mid">Enter the phone number you signed up with.</div>
+              <Field value={phone} onChange={(v) => { setPhone(phoneFilter(v)); setError(null); }} label="Phone number" placeholder="0770 123 456" type="tel" inputMode="tel" />
+              <ErrorText error={error} />
+              <GradButton disabled={busy || phone.replace(/\D/g, "").length < 7} style={{ width: "100%" }} onClick={findQuestion}>{busy ? "Checking…" : "Next"}</GradButton>
+            </>
+          ) : (
+            <>
+              <div className="mid">Answer your security question, then choose a new password.</div>
+              <div className="glass" style={{ padding: 14, fontWeight: 700 }}>{question}</div>
+              <Field value={answer} onChange={(v) => { setAnswer(v.slice(0, 100)); setError(null); }} label="Your answer" />
+              <Field value={pw} onChange={(v) => { setPw(v); setError(null); }} label="New password (8+ characters)" type="password" />
+              <Field value={pw2} onChange={(v) => { setPw2(v); setError(null); }} label="Confirm new password" type="password" />
+              <ErrorText error={error} />
+              <GradButton disabled={busy} style={{ width: "100%" }} onClick={reset}>{busy ? "Saving…" : "Reset password"}</GradButton>
+              <div className="center"><button className="lo bouncy" style={{ padding: 8 }} onClick={() => { setQuestion(null); setError(null); }}>Use a different number</button></div>
+            </>
+          )}
         </div>
       </div>
     </>

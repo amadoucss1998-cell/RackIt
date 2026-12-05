@@ -425,3 +425,15 @@ export function openWhatsApp(phone: string) {
   const intl = d.startsWith("0") ? "231" + d.slice(1) : d;
   window.open(`https://wa.me/${intl}`, "_blank", "noopener");
 }
+
+// ---------- security question (sign-up, forgot password, profile) ----------
+export function SecurityQuestionPicker({ question, answer, onQuestion, onAnswer }: { question: string; answer: string; onQuestion: (q: string) => void; onAnswer: (a: string) => void }) {
+  return (
+    <>
+      <FieldLabel>Security question (to reset a forgotten password)</FieldLabel>
+      <div className="chip-flow">{R.securityQuestions.map((q) => <Chip key={q} label={q} on={question === q} onClick={() => onQuestion(q)} />)}</div>
+      {question && <Field value={answer} onChange={(v) => onAnswer(v.slice(0, 100))} label="Your answer" placeholder="Only you should know this" />}
+    </>
+  );
+}
+

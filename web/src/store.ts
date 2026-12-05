@@ -307,7 +307,13 @@ export const R = {
   /** call while the user types in a chat */
   typingIn(convId: string) { const c = R.conversation(convId); if (c) C.sendTyping(convId, R.otherId(c)); },
   /** true when the other person has opened the chat after this message */
-  seenByOther(convId: string, at: number) { const c = R.conversation(convId); return !!c && (s.lastRead[`${convId}|${R.otherId(c)}`] ?? 0) >= at; },
+  seenByOther(convId: string, at: number) {
+    const c = R.conversation(convId);
+    if (!c) return false;
+    const other = R.otherId(c);
+    // seen if they opened the chat after it, or replied after it
+    return (s.lastRead[`${convId}|${other}`] ?? 0) >= at || s.messages.some((m) => m.convId === convId && m.fromId === other && m.at > at);
+  },
   sendMessage(convId: string, text: string, photo: string | null = null, offerUsd: number | null = null) {
     const c = R.conversation(convId);
     if (!c || (!text.trim() && !photo && offerUsd == null)) return;

@@ -18,7 +18,7 @@ export default function App() {
   useStore();
   const [splashDone, setSplashDone] = useState(false);
   const user = R.currentUser;
-  const key = !splashDone ? "splash" : !R.state.onboarded ? "onboarding" : !user ? "auth" : "main:" + user.id;
+  const key = !splashDone || !R.ready ? "splash" : !R.state.onboarded ? "onboarding" : !user ? "auth" : "main:" + user.id;
   return (
     <div className="shell">
       <div key={key} className="screen fade-in">
@@ -182,7 +182,7 @@ function Login({ onBack }: { onBack: () => void }) {
           <Field value={pin} onChange={(v) => { setPin(pinFilter(v)); setError(null); }} label="4-digit PIN" type="password" inputMode="numeric" />
           <ErrorText error={error} />
           <GradButton disabled={phone.length < 7 || pin.length !== 4} style={{ width: "100%" }} onClick={async () => setError(await R.login(phone, pin))}>Log in</GradButton>
-          <div className="small lo">Your account is saved in this browser. Forgot your PIN? Create a new account with a different number.</div>
+          <div className="small lo">{R.cloud ? "Use the phone number and PIN you signed up with." : "Your account is saved in this browser. Forgot your PIN? Create a new account with a different number."}</div>
         </div>
       </div>
     </>

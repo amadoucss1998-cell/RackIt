@@ -17,6 +17,7 @@ export interface Listing {
   negotiable: boolean; condition: string; description: string; county: string; area: string;
   photos: string[]; emoji: string | null; status: "Active" | "Sold"; views: number; delivery: boolean;
   createdAt: number; boostedAt: number;
+  favCount?: number; // saves by everyone (cloud mode)
 }
 
 export interface SellerReview { id: string; sellerId: string; author: string; rating: number; text: string; at: number }

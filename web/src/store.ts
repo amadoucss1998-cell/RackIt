@@ -3,7 +3,11 @@ import { useSyncExternalStore } from "react";
 import {
   Conversation, Listing, Message, SellerReview, User, categories, seedListings, seedReviews, sellers,
 } from "./seed";
-import { deletePhoto } from "./photos";
+import { deletePhoto, getLocalBlob } from "./photos";
+import * as C from "./cloud";
+
+const CLOUD = C.CLOUD;
+const newId = (prefix: string) => (CLOUD ? crypto.randomUUID() : prefix + Date.now());
 
 const KEY = "rackit_web_v1";
 
@@ -24,13 +28,20 @@ interface State {
 
 function fresh(): State {
   return {
-    users: [], listings: seedListings(Date.now()), reviews: [...seedReviews], favorites: [], conversations: [],
+    users: [], listings: CLOUD ? [] : seedListings(Date.now()), reviews: CLOUD ? [] : [...seedReviews], favorites: [], conversations: [],
     messages: [], lastRead: {}, recentSearches: [], currentUserId: null, currency: "LRD", lrdRate: 185, onboarded: false,
   };
 }
 
+const PREFS = ["currency", "lrdRate", "onboarded", "recentSearches"] as const;
+
 function load(): State {
   try {
+    if (CLOUD) {
+      // Cloud mode: only this browser's preferences are kept locally; data comes from Supabase.
+      const p = JSON.parse(localStorage.getItem(KEY + "_prefs") || "{}");
+      return { ...fresh(), ...p };
+    }
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh();
     return { ...fresh(), ...JSON.parse(raw) };
@@ -40,7 +51,7 @@ function load(): State {
 }
 
 let s: State = load();
-if (s.currentUserId && !s.users.some((u) => u.id === s.currentUserId)) s.currentUserId = null;
+if (!CLOUD && s.currentUserId && !s.users.some((u) => u.id === s.currentUserId)) s.currentUserId = null;
 export const typing: Record<string, boolean> = {};
 
 let version = 0;
@@ -51,7 +62,8 @@ function emit() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    if (CLOUD) localStorage.setItem(KEY + "_prefs", JSON.stringify(Object.fromEntries(PREFS.map((k) => [k, s[k]]))));
+    else localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
     /* storage full or blocked: keep working in memory */
   }
@@ -93,6 +105,10 @@ const demoReplies = [
 
 export const R = {
   get state() { return s; },
+  /** true when connected to Supabase (shared data); false in offline demo mode */
+  get cloud() { return CLOUD; },
+  /** false while the first cloud load is running */
+  get ready() { return C.ready.value; },
   get currentUser(): User | null { return s.users.find((u) => u.id === s.currentUserId) ?? null; },
   get myId() { return s.currentUserId ?? ""; },
 
@@ -116,6 +132,15 @@ export const R = {
   // ---------- auth ----------
   phoneTaken(phone: string) { return s.users.some((u) => u.phone === digits(phone)); },
   async signUp(name: string, phone: string, pin: string, county: string, area: string, photo: string | null): Promise<string | null> {
+    if (CLOUD) {
+      const err = await C.signUp(name, phone, pin, county, area, null);
+      if (err || !photo) return err;
+      // the photo was picked before the account existed: upload it now
+      const blob = await getLocalBlob(photo);
+      const urlRef = blob ? await C.uploadPhoto(blob) : null;
+      if (urlRef) R.setProfilePhoto(urlRef);
+      return null;
+    }
     const ph = digits(phone);
     if (!name.trim()) return "Please enter your name";
     if (ph.length < 7) return "Please enter a valid phone number";
@@ -131,6 +156,7 @@ export const R = {
     return null;
   },
   async login(phone: string, pin: string): Promise<string | null> {
+    if (CLOUD) return C.login(phone, pin);
     const ph = digits(phone);
     const u = s.users.find((x) => x.phone === ph);
     if (!u) return "No account found for this number. Sign up first.";
@@ -139,15 +165,29 @@ export const R = {
     save();
     return null;
   },
-  logout() { s.currentUserId = null; save(); },
+  logout() {
+    if (CLOUD) {
+      C.logout();
+      Object.assign(s, { listings: [], reviews: [], favorites: [], conversations: [], messages: [], lastRead: {} });
+    }
+    s.currentUserId = null;
+    save();
+  },
   updateProfile(name: string, county: string, area: string) {
     const u = R.currentUser;
     if (!u || !name.trim()) return;
     u.name = name.trim(); u.county = county; u.area = area.trim() || county;
     s.listings.forEach((l) => { if (l.sellerId === u.id) l.sellerName = u.name; });
     save();
+    if (CLOUD) C.updateProfile(u);
   },
-  setProfilePhoto(ref: string | null) { const u = R.currentUser; if (u) { u.photo = ref; save(); } },
+  setProfilePhoto(ref: string | null) {
+    const u = R.currentUser;
+    if (!u) return;
+    u.photo = ref;
+    save();
+    if (CLOUD) C.setProfilePhoto(u.id, ref);
+  },
 
   // ---------- sellers ----------
   seller(id: string): SellerInfo | null {
@@ -157,7 +197,7 @@ export const R = {
     if (!u) return null;
     return {
       id: u.id, name: u.name, phone: u.phone, area: u.area, county: u.county, photo: u.photo,
-      memberSince: String(new Date(u.createdAt).getFullYear()), replies: "within a few hours", verified: true,
+      memberSince: String(new Date(u.createdAt || Date.now()).getFullYear()), replies: "within a few hours", verified: !CLOUD,
     };
   },
   sellerRating(id: string): [number, number] {
@@ -168,8 +208,10 @@ export const R = {
   addReview(sellerId: string, rating: number, text: string) {
     const me = R.currentUser;
     if (!me) return;
-    s.reviews.unshift({ id: "r" + Date.now(), sellerId, author: me.name, rating, text: text || "Good seller!", at: Date.now() });
+    const r = { id: newId("r"), sellerId, author: me.name, rating, text: text || "Good seller!", at: Date.now() };
+    s.reviews.unshift(r);
     save();
+    if (CLOUD) C.addReview(r, me.id);
   },
   hasReviewed(sellerId: string) { return s.reviews.some((r) => r.sellerId === sellerId && r.author === R.currentUser?.name); },
 
@@ -209,42 +251,48 @@ export const R = {
   clearSearches() { s.recentSearches = []; save(); },
   addView(id: string) {
     const l = R.listing(id);
-    if (l && l.sellerId !== R.myId) { l.views++; save(); }
+    if (l && l.sellerId !== R.myId) { l.views++; save(); if (CLOUD) C.addView(id); }
   },
   postListing(d: Omit<Listing, "id" | "sellerId" | "sellerName" | "sellerPhone" | "emoji" | "status" | "views" | "createdAt" | "boostedAt">): Listing {
     const u = R.currentUser!;
     const l: Listing = {
-      ...d, id: "l" + Date.now(), sellerId: u.id, sellerName: u.name, sellerPhone: u.phone, emoji: null,
+      ...d, id: newId("l"), sellerId: u.id, sellerName: u.name, sellerPhone: u.phone, emoji: null,
       status: "Active", views: 0, createdAt: Date.now(), boostedAt: 0,
     };
     s.listings.unshift(l);
     save();
+    if (CLOUD) C.insertListing(l);
     return l;
   },
   updateListing(l: Listing) {
     const i = s.listings.findIndex((x) => x.id === l.id);
-    if (i >= 0) { s.listings[i] = l; save(); }
+    if (i >= 0) { s.listings[i] = l; save(); if (CLOUD) C.saveListing(l); }
   },
-  markSold(id: string, sold: boolean) { const l = R.listing(id); if (l) { l.status = sold ? "Sold" : "Active"; save(); } },
-  boost(id: string) { const l = R.listing(id); if (l) { l.boostedAt = Date.now(); save(); } },
+  markSold(id: string, sold: boolean) { const l = R.listing(id); if (l) { l.status = sold ? "Sold" : "Active"; save(); if (CLOUD) C.saveListing(l); } },
+  boost(id: string) { const l = R.listing(id); if (l) { l.boostedAt = Date.now(); save(); if (CLOUD) C.saveListing(l); } },
   deleteListing(id: string) {
     R.listing(id)?.photos.forEach((p) => deletePhoto(p));
     s.listings = s.listings.filter((l) => l.id !== id);
     s.favorites = s.favorites.filter((f) => !f.endsWith("|" + id));
     save();
+    if (CLOUD) C.deleteListing(id);
   },
 
   // ---------- favorites ----------
   isFavorite(id: string) { return s.favorites.includes(`${R.myId}|${id}`); },
   toggleFavorite(id: string) {
     const k = `${R.myId}|${id}`;
-    s.favorites = s.favorites.includes(k) ? s.favorites.filter((f) => f !== k) : [k, ...s.favorites];
+    const on = !s.favorites.includes(k);
+    s.favorites = on ? [k, ...s.favorites] : s.favorites.filter((f) => f !== k);
+    const l = R.listing(id);
+    if (l && CLOUD) l.favCount = Math.max(0, (l.favCount ?? 0) + (on ? 1 : -1));
     save();
+    if (CLOUD) C.setFavorite(R.myId, id, on);
   },
   myFavorites() {
     return s.favorites.filter((f) => f.startsWith(R.myId + "|")).map((f) => R.listing(f.split("|")[1])).filter(Boolean) as Listing[];
   },
-  favoriteCount(id: string) { return s.favorites.filter((f) => f.endsWith("|" + id)).length; },
+  favoriteCount(id: string) { return CLOUD ? R.listing(id)?.favCount ?? 0 : s.favorites.filter((f) => f.endsWith("|" + id)).length; },
 
   // ---------- chat ----------
   openChat(l: Listing): string {
@@ -253,11 +301,12 @@ export const R = {
     const ex = s.conversations.find((c) => c.listingId === l.id && (c.userA === me.id || c.userB === me.id) && (c.userA === l.sellerId || c.userB === l.sellerId));
     if (ex) return ex.id;
     const c: Conversation = {
-      id: "c" + Date.now(), listingId: l.id, title: l.title, userA: me.id, nameA: me.name, phoneA: me.phone,
+      id: newId("c"), listingId: l.id, title: l.title, userA: me.id, nameA: me.name, phoneA: me.phone,
       userB: l.sellerId, nameB: l.sellerName, phoneB: l.sellerPhone, updatedAt: Date.now(),
     };
     s.conversations.unshift(c);
     save();
+    if (CLOUD) C.insertConversation(c);
     return c.id;
   },
   conversation(id: string) { return s.conversations.find((c) => c.id === id) ?? null; },
@@ -280,16 +329,20 @@ export const R = {
     if ((s.lastRead[k] ?? 0) >= latest) return;
     s.lastRead[k] = Date.now();
     save();
+    const c = R.conversation(convId);
+    if (CLOUD && c) C.markRead(c, R.myId);
   },
   isTyping(convId: string) { return !!typing[convId]; },
   sendMessage(convId: string, text: string, photo: string | null = null, offerUsd: number | null = null) {
     const c = R.conversation(convId);
     if (!c || (!text.trim() && !photo && offerUsd == null)) return;
     const now = Date.now();
-    s.messages.push({ id: `m${now}_${s.messages.length}`, convId, fromId: R.myId, text: text.trim(), photo, offer: offerUsd, at: now });
+    const msg: Message = { id: CLOUD ? crypto.randomUUID() : `m${now}_${s.messages.length}`, convId, fromId: R.myId, text: text.trim(), photo, offer: offerUsd, at: now };
+    s.messages.push(msg);
     c.updatedAt = now;
     s.lastRead[`${convId}|${R.myId}`] = now;
     save();
+    if (CLOUD) { C.insertMessage(msg); return; }
     const other = R.otherId(c);
     if (!s.users.some((u) => u.id === other)) {
       // Demo: sample sellers answer automatically, like in the app.
@@ -315,6 +368,7 @@ export const R = {
   },
 
   resetDemo() {
+    if (CLOUD) return;
     s.listings = [...s.listings.filter((l) => !l.sellerId.startsWith("seed_")), ...seedListings(Date.now())];
     s.reviews = [...seedReviews];
     s.conversations = [];
@@ -323,3 +377,6 @@ export const R = {
     save();
   },
 };
+
+// Connect to Supabase when it is configured (restores a saved sign-in and loads live data).
+if (CLOUD) C.attach({ s: () => s as unknown as C.CloudState, emit });

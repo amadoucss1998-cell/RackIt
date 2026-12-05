@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from "r
 import { R, useStore } from "./store";
 import { Listing } from "./seed";
 import { importPhoto, deletePhoto, useImage } from "./photos";
+import { setToastHandler, toast } from "./notify";
 
 // ---------- navigation ----------
 export type Screen =
@@ -26,12 +27,11 @@ export const NavCtx = createContext<Nav>(null as unknown as Nav);
 export const useNav = () => useContext(NavCtx);
 
 // ---------- toast ----------
-let toastFn: (msg: string) => void = () => {};
-export const toast = (msg: string) => toastFn(msg);
+export { toast };
 export function ToastHost() {
   const [msg, setMsg] = useState<{ text: string; id: number } | null>(null);
   useEffect(() => {
-    toastFn = (text) => setMsg({ text, id: Date.now() });
+    setToastHandler((text) => setMsg({ text, id: Date.now() }));
   }, []);
   useEffect(() => {
     if (!msg) return;

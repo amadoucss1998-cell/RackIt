@@ -174,7 +174,6 @@ function Welcome({ onSignUp, onLogin }: { onSignUp: () => void; onLogin: () => v
 }
 
 const phoneFilter = (v: string) => v.replace(/[^\d+]/g, "").slice(0, 15);
-const pinFilter = (v: string) => v.replace(/\D/g, "").slice(0, 4);
 
 function Login({ onBack }: { onBack: () => void }) {
   const [phone, setPhone] = useState("");
@@ -188,12 +187,12 @@ function Login({ onBack }: { onBack: () => void }) {
         <div className="pad stack-sm">
           <StarLogo size={72} />
           <h1 className="h1" style={{ fontSize: 32 }}>Welcome back 👋🏾</h1>
-          <div className="mid">Log in with your phone number and PIN.</div>
+          <div className="mid">Log in with your phone number and password.</div>
           <Field value={phone} onChange={(v) => { setPhone(phoneFilter(v)); setError(null); }} label="Phone number" placeholder="0770 123 456" type="tel" inputMode="tel" />
-          <Field value={pin} onChange={(v) => { setPin(pinFilter(v)); setError(null); }} label="4-digit PIN" type="password" inputMode="numeric" />
+          <Field value={pin} onChange={(v) => { setPin(v); setError(null); }} label="Password" type="password" />
           <ErrorText error={error} />
-          <GradButton disabled={phone.length < 7 || pin.length !== 4} style={{ width: "100%" }} onClick={async () => setError(await R.login(phone, pin))}>Log in</GradButton>
-          <div className="small lo">Use the phone number and PIN you signed up with.</div>
+          <GradButton disabled={phone.length < 7 || pin.length < 1} style={{ width: "100%" }} onClick={async () => setError(await R.login(phone, pin))}>Log in</GradButton>
+          <div className="small lo">Use the phone number and password you signed up with.</div>
         </div>
       </div>
     </>
@@ -213,8 +212,8 @@ function SignUp({ onBack, onLogin }: { onBack: () => void; onLogin: () => void }
   const submit = async () => {
     const err = !name.trim() ? "Please enter your name"
       : phone.replace(/\D/g, "").length < 7 ? "Please enter a valid phone number"
-        : pin.length !== 4 ? "PIN must be 4 digits"
-          : pin !== pin2 ? "The two PINs don't match" : null;
+        : pin.length < 8 ? "Password must be at least 8 characters"
+          : pin !== pin2 ? "The two passwords don't match" : null;
     setError(err ?? (await R.signUp(name, phone, pin, county, area, photo)));
   };
   return (
@@ -233,8 +232,8 @@ function SignUp({ onBack, onLogin }: { onBack: () => void; onLogin: () => void }
           </div>
           <Field value={name} onChange={(v) => { setName(v.slice(0, 40)); setError(null); }} label="Full name" placeholder="e.g. Musu Kollie" />
           <Field value={phone} onChange={(v) => { setPhone(phoneFilter(v)); setError(null); }} label="Phone / WhatsApp" placeholder="0770 123 456" type="tel" inputMode="tel" />
-          <Field value={pin} onChange={(v) => { setPin(pinFilter(v)); setError(null); }} label="Create a 4-digit PIN" type="password" inputMode="numeric" />
-          <Field value={pin2} onChange={(v) => { setPin2(pinFilter(v)); setError(null); }} label="Confirm PIN" type="password" inputMode="numeric" />
+          <Field value={pin} onChange={(v) => { setPin(v); setError(null); }} label="Create a password (8+ characters)" type="password" />
+          <Field value={pin2} onChange={(v) => { setPin2(v); setError(null); }} label="Confirm password" type="password" />
           <FieldLabel>Your county</FieldLabel>
           <div className="chip-flow">{counties.map((c) => <Chip key={c} label={c} on={county === c} onClick={() => setCounty(c)} />)}</div>
           <Field value={area} onChange={(v) => setArea(v.slice(0, 40))} label="Town / community" placeholder="e.g. Sinkor, Paynesville, Kakata" />

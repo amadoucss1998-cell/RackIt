@@ -121,7 +121,7 @@ export const R = {
     const ph = digits(phone);
     if (!name.trim()) return "Please enter your name";
     if (ph.length < 7) return "Please enter a valid phone number";
-    if (pin.length !== 4) return "PIN must be 4 digits";
+    if (pin.length < 8) return "Password must be at least 8 characters";
     const err = await C.signUp(name, phone, pin, county, area, null);
     if (err || !photo) return err;
     // the photo was picked before the account existed: upload it now

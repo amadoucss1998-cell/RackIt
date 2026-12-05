@@ -26,11 +26,10 @@ const S = () => ctx!.s();
 const emit = () => ctx!.emit();
 
 // ---------- auth helpers ----------
-// Supabase signs people in with an email + password. RackIt uses phone + PIN, so the phone number becomes a
-// private login address and the PIN (with the phone) becomes the password. Turn OFF "Confirm email" in Supabase.
+// Supabase signs people in with an email + password. RackIt uses phone + password, so the phone number becomes a
+// private login address. Turn OFF "Confirm email" in Supabase.
 const digits = (p: string) => p.replace(/\D/g, "");
 const loginEmail = (phone: string) => `${digits(phone)}@phone.rackit.app`;
-const loginPassword = (phone: string, pin: string) => `rackit-${pin}-${digits(phone)}`;
 
 // ---------- row mapping ----------
 const ts = (v: string | null | undefined) => (v ? Date.parse(v) : 0);
@@ -167,7 +166,7 @@ export async function attach(c: { s: () => CloudState; emit: () => void }) {
 // ---------- auth ----------
 export async function signUp(name: string, phone: string, pin: string, county: string, area: string, photo: string | null): Promise<string | null> {
   const { data, error } = await sb!.auth.signUp({
-    email: loginEmail(phone), password: loginPassword(phone, pin),
+    email: loginEmail(phone), password: pin,
     options: { data: { name: name.trim(), phone: digits(phone), county, area: area.trim() || county } },
   });
   if (error) return /registered|exists/i.test(error.message) ? "This number already has an account. Log in instead." : error.message;
@@ -180,8 +179,8 @@ export async function signUp(name: string, phone: string, pin: string, county: s
 }
 
 export async function login(phone: string, pin: string): Promise<string | null> {
-  const { data, error } = await sb!.auth.signInWithPassword({ email: loginEmail(phone), password: loginPassword(phone, pin) });
-  if (error) return /invalid/i.test(error.message) ? "Wrong phone number or PIN." : error.message;
+  const { data, error } = await sb!.auth.signInWithPassword({ email: loginEmail(phone), password: pin });
+  if (error) return /invalid/i.test(error.message) ? "Wrong phone number or password." : error.message;
   S().currentUserId = data.user.id;
   try { await loadAll(); subscribe(); } catch (e) { fail("load RackIt", e); }
   return null;

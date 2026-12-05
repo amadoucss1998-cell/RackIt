@@ -71,7 +71,7 @@ export function ProfileTab() {
         <div className="pad">
           <div className="glass tight">
             <SettingRow emoji="ℹ️" title="About RackIt" subtitle="Version 1.0 · Built by Freedom Studio" onClick={() => setDialog("about")} />
-            <SettingRow emoji="🚪" title="Log out" subtitle="Log back in with your phone and PIN" danger onClick={() => setDialog("logout")} />
+            <SettingRow emoji="🚪" title="Log out" subtitle="Log back in with your phone and password" danger onClick={() => setDialog("logout")} />
           </div>
         </div>
       </div>
@@ -90,7 +90,7 @@ export function ProfileTab() {
       )}
       {dialog === "logout" && (
         <Dialog title="Log out?" confirm="Log out" onDismiss={() => setDialog(null)} onConfirm={() => { setDialog(null); R.logout(); }}>
-          <div className="mid">You'll need your phone number and PIN to log back in.</div>
+          <div className="mid">You'll need your phone number and password to log back in.</div>
         </Dialog>
       )}
     </div>

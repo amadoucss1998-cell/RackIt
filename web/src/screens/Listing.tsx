@@ -14,6 +14,7 @@ export function ListingDetailScreen({ id }: { id: string }) {
   const [offerOpen, setOfferOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [full, setFull] = useState<number | null>(null);
+  const [ask, setAsk] = useState("Hi, I'm interested. When can we meet?");
   const pager = useRef<HTMLDivElement>(null);
 
   useEffect(() => { R.addView(id); }, [id]);
@@ -65,37 +66,78 @@ export function ListingDetailScreen({ id }: { id: string }) {
             </div>
             {R.state.currency === "LRD" && <div className="label lo">≈ US${l.price}</div>}
             <h1 className="h3" style={{ marginTop: 6, fontSize: 24 }}>{l.title}</h1>
-            <div className="chip-flow" style={{ marginTop: 8 }}>
-              <span className="tag">✨ {l.condition}</span>
-              <span className="tag">{cat.emoji} {cat.name}</span>
-              {l.delivery && <span className="tag">🚚 Delivery</span>}
+            <div className="spec-grid">
+              <div className="spec"><div className="e">✨</div><div className="v">{l.condition}</div><div className="k">Condition</div></div>
+              <div className="spec"><div className="e">{cat.emoji}</div><div className="v clamp1">{cat.name.split(" ")[0]}</div><div className="k">Category</div></div>
+              <div className="spec"><div className="e">{l.delivery ? "🚚" : "🤝"}</div><div className="v">{l.delivery ? "Delivery" : "Pickup"}</div><div className="k">Handover</div></div>
+              <div className="spec"><div className="e">{l.negotiable ? "💬" : "🔒"}</div><div className="v">{l.negotiable ? "Open" : "Fixed"}</div><div className="k">Price</div></div>
             </div>
             <div className="label lo" style={{ marginTop: 10 }}>📍 {l.area}, {l.county} · 🕘 {R.timeAgo(l.createdAt)} · 👁 {l.views} · ❤️ {R.favoriteCount(l.id)}</div>
           </div>
+
+          {!mine && l.status === "Active" && (
+            <div className="pad">
+              <div className="ask">
+                <div className="row" style={{ gap: 10 }}>
+                  <Avatar name={seller?.name ?? "?"} size={32} photo={seller?.photo} />
+                  <div className="t-md grow">Send {seller?.name.split(" ")[0] ?? "the seller"} a message</div>
+                </div>
+                <div className="ask-chips">
+                  {["Hi, I'm interested. When can we meet?", "What's your last price?", "Is it in good working condition?", "Can you deliver to me?", "Is this still available?"].map((q) => (
+                    <button key={q} className={`bouncy ${ask === q ? "on" : ""}`} onClick={() => setAsk(q)}>{q}</button>
+                  ))}
+                </div>
+                <div className="ask-input">
+                  <input value={ask} onChange={(e) => setAsk(e.target.value.slice(0, 500))} aria-label="Message to seller" />
+                  <button className="bouncy" disabled={!ask.trim()} onClick={() => {
+                    const cid = R.openChat(l);
+                    R.sendMessage(cid, ask);
+                    nav.push({ name: "chat", id: cid });
+                  }}>Send</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!mine && (
+            <div className="pad">
+              <div className="trust">
+                <span style={{ fontSize: 26 }}>✅</span>
+                <span className="small"><b>Pay only after you see it.</b> Meet, check the item, then pay. Never send money or MoMo first.</span>
+              </div>
+            </div>
+          )}
 
           <div className="pad"><div className="glass"><div className="t-md">Description</div><p className="mid" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{l.description}</p></div></div>
 
           {seller && (
             <div className="pad">
-              <button className="glass bouncy row" style={{ width: "100%", textAlign: "left", gap: 12 }} onClick={() => nav.push({ name: "seller", id: seller.id })}>
-                <Avatar name={seller.name} size={54} photo={seller.photo} ring />
-                <span className="grow">
-                  <span className="row" style={{ gap: 6 }}><span className="t-md">{mine ? "You" : seller.name}</span>{seller.verified && <span className="label sky">✔ Verified</span>}</span>
-                  <RatingStars rating={rating} count={count} />
-                  <div className="tiny lo">Member since {seller.memberSince} · replies {seller.replies}</div>
-                </span>
-                <span className="mid" style={{ fontSize: 24 }}>›</span>
+              <button className="glass bouncy" style={{ width: "100%", textAlign: "left" }} onClick={() => nav.push({ name: "seller", id: seller.id })}>
+                <div className="tiny lo" style={{ fontWeight: 700, letterSpacing: 1, marginBottom: 8 }}>ABOUT THE SELLER</div>
+                <div className="row" style={{ gap: 12 }}>
+                  <Avatar name={seller.name} size={54} photo={seller.photo} ring />
+                  <span className="grow">
+                    <span className="row" style={{ gap: 6 }}><span className="t-md">{mine ? "You" : seller.name}</span>{seller.verified && <span className="label sky">✔ Verified</span>}</span>
+                    {count > 0 ? <RatingStars rating={rating} count={count} /> : <div className="tiny lo">No reviews yet</div>}
+                    <div className="tiny lo">📍 {seller.area}, {seller.county}</div>
+                  </span>
+                  <span className="mid" style={{ fontSize: 24 }}>›</span>
+                </div>
+                <div className="seller-stats">
+                  <div><div className="v">{R.bySeller(seller.id).filter((x) => x.status === "Active").length}</div><div className="k">For sale</div></div>
+                  <div><div className="v">{count > 0 ? rating.toFixed(1) : "–"}</div><div className="k">Rating</div></div>
+                  <div><div className="v">{seller.memberSince}</div><div className="k">On RackIt since</div></div>
+                </div>
               </button>
             </div>
           )}
 
           {!mine ? (
             <div className="pad">
-              <button className="glass bouncy" style={{ width: "100%", textAlign: "left" }} onClick={() => nav.push({ name: "safety" })}>
-                <div className="t-md">🛡️ Safety tips</div>
-                {["Meet in a busy public place in daytime", "Check the item well before you pay", "Never send money or MoMo before seeing the item"].map((t) => (
-                  <div key={t} className="small mid" style={{ marginTop: 4 }}>•&nbsp; {t}</div>
-                ))}
+              <button className="glass bouncy row" style={{ width: "100%", textAlign: "left", gap: 12 }} onClick={() => nav.push({ name: "safety" })}>
+                <span style={{ fontSize: 26 }}>🛡️</span>
+                <span className="grow"><div className="t-md">Safety tips</div><div className="small mid">Meet in a busy public place in daytime.</div></span>
+                <span className="mid" style={{ fontSize: 24 }}>›</span>
               </button>
             </div>
           ) : (

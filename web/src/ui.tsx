@@ -317,7 +317,9 @@ export function Confetti() {
 // ---------- photos ----------
 export function Photo({ src, style, className = "photo", onClick }: { src: string; style?: React.CSSProperties; className?: string; onClick?: () => void }) {
   const url = useImage(src);
-  return url ? <img src={url} className={className} style={style} alt="" onClick={onClick} /> : <div className={className} style={{ display: "grid", placeItems: "center", ...style }}>🖼</div>;
+  const [loaded, setLoaded] = useState(false);
+  if (!url) return <div className={`${className} shimmer`} style={style} />;
+  return <img src={url} className={`${className} ${loaded ? "loaded" : "loading"}`} style={style} alt="" onClick={onClick} onLoad={() => setLoaded(true)} />;
 }
 
 export function PhotoPickerRow({ photos, max = 8, onChange }: { photos: string[]; max?: number; onChange: (p: string[]) => void }) {
@@ -403,16 +405,16 @@ export function ListingCard({ l, style }: { l: Listing; style?: React.CSSPropert
       onKeyDown={(e) => e.key === "Enter" && nav.push({ name: "listing", id: l.id })}>
       <div className="img">
         <ListingImage l={l} />
-        <span className="overlay-tl dark-pill">{l.condition}</span>
+        {Date.now() - l.createdAt < 86400000 && l.status !== "Sold" && <span className="overlay-tl just">Just listed</span>}
         {l.sellerId !== R.myId && <span className="overlay-tr"><HeartButton id={l.id} /></span>}
-        {l.photos.length > 1 && <span className="overlay-br dark-pill">📷 {l.photos.length}</span>}
+        {l.photos.length > 1 && <span className="overlay-br dark-pill">{l.photos.length} 📷</span>}
+        {l.delivery && <span className="overlay-bl dark-pill">🚚</span>}
         {l.status === "Sold" && <div className="sold-cover"><span className="sold-stamp">SOLD</span></div>}
       </div>
       <div className="body">
-        <div className="row"><span className="t-md mint clamp1">{R.money(l.price)}</span>{l.negotiable && <span className="tiny lo">&nbsp; Neg.</span>}</div>
-        <div className="title clamp2">{l.title}</div>
-        <div className="tiny lo clamp1" style={{ marginTop: 4 }}>📍 {l.area} · {R.timeAgo(Math.max(l.createdAt, l.boostedAt))}</div>
-        {l.delivery && <div className="tiny sky">🚚 Delivery available</div>}
+        <div className="row" style={{ gap: 6 }}><span className="price clamp1">{R.money(l.price)}</span>{l.negotiable && <span className="neg">Neg.</span>}</div>
+        <div className="title clamp1">{l.title}</div>
+        <div className="meta clamp1">{l.condition} · {l.area} · {R.timeAgo(Math.max(l.createdAt, l.boostedAt))}</div>
       </div>
     </div>
   );

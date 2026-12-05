@@ -47,7 +47,6 @@ function load(): State {
 
 let s: State = load();
 localStorage.removeItem(KEY); // old offline data from earlier versions
-export const typing: Record<string, boolean> = {};
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -298,7 +297,11 @@ export const R = {
     const c = R.conversation(convId);
     if (CLOUD && c) C.markRead(c, R.myId);
   },
-  isTyping(convId: string) { return !!typing[convId]; },
+  isTyping(convId: string) { return C.isTyping(convId); },
+  /** call while the user types in a chat */
+  typingIn(convId: string) { const c = R.conversation(convId); if (c) C.sendTyping(convId, R.otherId(c)); },
+  /** true when the other person has opened the chat after this message */
+  seenByOther(convId: string, at: number) { const c = R.conversation(convId); return !!c && (s.lastRead[`${convId}|${R.otherId(c)}`] ?? 0) >= at; },
   sendMessage(convId: string, text: string, photo: string | null = null, offerUsd: number | null = null) {
     const c = R.conversation(convId);
     if (!c || (!text.trim() && !photo && offerUsd == null)) return;

@@ -118,7 +118,7 @@ export function ChatScreen({ id }: { id: string }) {
         {msgs.map((m, i) => {
           const mine = m.fromId === R.myId;
           const next = msgs[i + 1];
-          const showTime = !next || next.fromId !== m.fromId || next.at - m.at > 5 * 60000;
+          const showTime = !next || next.fromId !== m.fromId || next.at - m.at > 5 * 60000 || (mine && !msgs.slice(i + 1).some((x) => x.fromId === R.myId));
           return (
             <div key={m.id} className={`bubble-row ${mine ? "me" : "them"}`} style={{ marginTop: 6 }}>
               <div className={`bubble ${m.offer != null ? "offer" : mine ? "me" : "them"}`} style={m.photo ? { padding: 6 } : undefined}>
@@ -131,7 +131,7 @@ export function ChatScreen({ id }: { id: string }) {
                 {m.photo && <div style={{ width: 220, height: 220, borderRadius: 16, overflow: "hidden" }}><Photo src={m.photo} /></div>}
                 {m.text && <div className="txt">{m.text}</div>}
               </div>
-              {showTime && <div className="tiny lo" style={{ margin: "3px 6px 4px" }}>{chatTime(m.at)}{mine ? "  ✓✓" : ""}</div>}
+              {showTime && <div className="tiny lo" style={{ margin: "3px 6px 4px" }}>{chatTime(m.at)}{mine ? (R.seenByOther(id, m.at) ? "  · Seen" : "  ✓") : ""}</div>}
             </div>
           );
         })}
@@ -146,7 +146,7 @@ export function ChatScreen({ id }: { id: string }) {
       <div className="composer">
         <button className="send bouncy" style={{ color: "var(--hi)" }} aria-label="Send photo" onClick={attach}>＋</button>
         {pickerEl}
-        <textarea rows={1} value={draft} placeholder="Type a message…" aria-label="Message" onChange={(e) => setDraft(e.target.value.slice(0, 1000))}
+        <textarea rows={1} value={draft} placeholder="Type a message…" aria-label="Message" onChange={(e) => { setDraft(e.target.value.slice(0, 1000)); R.typingIn(id); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button className={`send bouncy ${draft.trim() ? "on" : ""}`} aria-label="Send" onClick={send}><IconSend size={20} /></button>
       </div>

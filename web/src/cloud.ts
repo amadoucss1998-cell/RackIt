@@ -53,9 +53,9 @@ function toReview(r: Row): SellerReview {
 function toConversation(r: Row): Conversation {
   const b = S().users.find((u) => u.id === r.buyer_id);
   const se = S().users.find((u) => u.id === r.seller_id);
-  const me = S().currentUserId;
-  if (me === r.buyer_id) S().lastRead[`${r.id}|${me}`] = ts(r.buyer_read_at);
-  if (me === r.seller_id) S().lastRead[`${r.id}|${me}`] = ts(r.seller_read_at);
+  const lr = S().lastRead;
+  lr[`${r.id}|${r.buyer_id}`] = Math.max(lr[`${r.id}|${r.buyer_id}`] ?? 0, ts(r.buyer_read_at));
+  lr[`${r.id}|${r.seller_id}`] = Math.max(lr[`${r.id}|${r.seller_id}`] ?? 0, ts(r.seller_read_at));
   return {
     id: r.id, listingId: r.listing_id, title: r.title, userA: r.buyer_id, nameA: b?.name ?? "", phoneA: b?.phone ?? "",
     userB: r.seller_id, nameB: se?.name ?? "", phoneB: se?.phone ?? "", updatedAt: ts(r.updated_at),
@@ -122,10 +122,17 @@ function subscribe() {
       upsert(s.listings, toListing(r));
       emit();
     })
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (p) => {
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, async (p) => {
       const s = S();
       const m = toMessage(p.new as Row);
-      if (!s.conversations.some((c) => c.id === m.convId)) return;
+      if (!s.conversations.some((c) => c.id === m.convId)) {
+        // a brand-new chat: fetch it first (RLS only lets us see chats we are part of)
+        const { data } = await sb!.from("conversations").select("*").eq("id", m.convId).maybeSingle();
+        if (!data) return;
+        await ensureProfiles([data.buyer_id, data.seller_id]);
+        upsert(s.conversations, toConversation(data));
+      }
+      delete typingUntil[m.convId];
       if (!s.messages.some((x) => x.id === m.id)) s.messages.push(m);
       const c = s.conversations.find((x) => x.id === m.convId);
       if (c) c.updatedAt = Math.max(c.updatedAt, m.at);
@@ -145,8 +152,51 @@ function subscribe() {
       const r = toReview(p.new as Row);
       if (!s.reviews.some((x) => x.id === r.id)) { s.reviews.unshift(r); emit(); }
     })
+    .subscribe((status) => {
+      // after a dropped connection, reload so nothing sent in the meantime is missed
+      if (status === "SUBSCRIBED" && wasDisconnected) { wasDisconnected = false; loadAll().catch(() => {}); }
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") wasDisconnected = true;
+    });
+
+  // typing indicators: each user listens on their own broadcast topic
+  typingChannel?.unsubscribe();
+  typingChannel = sb!.channel(`typing:${S().currentUserId}`)
+    .on("broadcast", { event: "typing" }, ({ payload }) => {
+      const convId = payload?.convId as string;
+      if (!convId || !S().conversations.some((c) => c.id === convId)) return;
+      typingUntil[convId] = Date.now() + 4000;
+      emit();
+      setTimeout(emit, 4100);
+    })
     .subscribe();
 }
+
+let wasDisconnected = false;
+let typingChannel: RealtimeChannel | null = null;
+const typingUntil: Record<string, number> = {};
+const lastTypingSent: Record<string, number> = {};
+const outChannels = new Map<string, RealtimeChannel>();
+
+export function isTyping(convId: string) { return (typingUntil[convId] ?? 0) > Date.now(); }
+
+/** Tells the other person "typing…" (at most every 2.5 s). */
+export function sendTyping(convId: string, otherId: string) {
+  const now = Date.now();
+  if (!otherId || now - (lastTypingSent[convId] ?? 0) < 2500) return;
+  lastTypingSent[convId] = now;
+  let ch = outChannels.get(otherId);
+  if (!ch) { ch = sb!.channel(`typing:${otherId}`); ch.subscribe(); outChannels.set(otherId, ch); }
+  ch.send({ type: "broadcast", event: "typing", payload: { convId } });
+}
+
+// coming back to the tab (e.g. phone was locked): refresh
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && sb && S().currentUserId && wasHidden) { wasHidden = false; loadAll().catch(() => {}); }
+    if (document.visibilityState === "hidden") wasHidden = true;
+  });
+}
+let wasHidden = false;
 
 /** Called once by the store. Restores a saved sign-in and loads data. */
 export async function attach(c: { s: () => CloudState; emit: () => void }) {
@@ -191,6 +241,9 @@ export async function login(phone: string, pin: string): Promise<string | null> 
 
 export function logout() {
   channel?.unsubscribe();
+  typingChannel?.unsubscribe();
+  outChannels.forEach((c) => c.unsubscribe());
+  outChannels.clear();
   sb!.auth.signOut();
 }
 

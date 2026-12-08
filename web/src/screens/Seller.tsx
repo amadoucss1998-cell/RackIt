@@ -34,7 +34,7 @@ export function SellerProfileScreen({ id }: { id: string }) {
           <div className="pad"><SectionHeader title={`For sale (${active.length})`} /></div>
           {active.length === 0 && <div className="pad mid">No items for sale right now.</div>}
           <ListingGrid list={active} />
-          <div className="pad"><SectionHeader title={`Reviews (${count})`} action={!isMe && !R.hasReviewed(s.id) ? "Write a review" : null} onAction={() => setReviewing(true)} /></div>
+          <div className="pad"><SectionHeader title={`Reviews (${count})`} action={!isMe && R.canReview(s.id) && !R.hasReviewed(s.id) ? "Write a review" : null} onAction={() => setReviewing(true)} /></div>
           {reviews.length === 0 && <div className="pad mid">No reviews yet.</div>}
           {reviews.map((r) => (
             <div key={r.id} className="pad">

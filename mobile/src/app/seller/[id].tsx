@@ -41,7 +41,7 @@ export default function SellerProfile() {
         <SectionHeader title={`For sale (${active.length})`} />
         {active.length === 0 && <Text style={[tx.body, { paddingHorizontal: PAD }]}>No items for sale right now.</Text>}
         <ListingGrid list={active} />
-        <SectionHeader title={`Reviews (${count})`} action={!isMe && !R.hasReviewed(s.id) ? "Write a review" : null} onAction={() => { setStars(5); setText(""); setDialog("review"); }} />
+        <SectionHeader title={`Reviews (${count})`} action={!isMe && R.canReview(s.id) && !R.hasReviewed(s.id) ? "Write a review" : null} onAction={() => { setStars(5); setText(""); setDialog("review"); }} />
         {reviews.length === 0 && <Text style={[tx.body, { paddingHorizontal: PAD }]}>No reviews yet.</Text>}
         {reviews.map((r) => (
           <View key={r.id} style={{ paddingHorizontal: PAD }}>

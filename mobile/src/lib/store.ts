@@ -159,6 +159,8 @@ export const R = {
     save();
     if (CLOUD) C.addReview(r, me.id);
   },
+  /** Reviews are only allowed after chatting with the seller (enforced by the database too). */
+  canReview(sellerId: string) { return s.conversations.some((c) => (c.userA === R.myId && c.userB === sellerId) || (c.userB === R.myId && c.userA === sellerId)); },
   hasReviewed(sellerId: string) { return s.reviews.some((r) => r.sellerId === sellerId && r.author === R.currentUser?.name); },
 
   // ---------- listings ----------

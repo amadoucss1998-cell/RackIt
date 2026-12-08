@@ -137,11 +137,16 @@ async function deliver(subs: Sub[], n: Note) {
 }
 
 const fresh = (createdAt: string) => Date.now() - Date.parse(createdAt) < 5 * 60 * 1000;
+/** true the first time a row is announced; false if it was already sent (stops replays). */
+async function firstTime(kind: string, id: string) {
+  const { error } = await db.from("push_log").insert({ kind, row_id: id });
+  return !error;
+}
 const money = (usd: number) => "$" + Math.round(usd).toLocaleString("en-US");
 
 async function onMessage(id: string) {
   const { data: m } = await db.from("messages").select("*").eq("id", id).maybeSingle();
-  if (!m || !fresh(m.created_at)) return 0;
+  if (!m || !fresh(m.created_at) || !(await firstTime("message", id))) return 0;
   const { data: c } = await db.from("conversations").select("*").eq("id", m.conversation_id).maybeSingle();
   if (!c) return 0;
   const to = m.sender_id === c.buyer_id ? c.seller_id : c.buyer_id;
@@ -156,7 +161,7 @@ async function onMessage(id: string) {
 
 async function onListing(id: string) {
   const { data: l } = await db.from("listings").select("*").eq("id", id).maybeSingle();
-  if (!l || !fresh(l.created_at) || l.status !== "Active") return 0;
+  if (!l || !fresh(l.created_at) || l.status !== "Active" || !(await firstTime("listing", id))) return 0;
   const { data: subs } = await db.from("push_subscriptions").select("id,kind,token,p256dh,auth").neq("user_id", l.seller_id).eq("notify_listings", true);
   return deliver(subs ?? [], {
     title: `🆕 ${l.title}`, body: `${money(l.price)} · ${l.area}, ${l.county}`, url: `/listing/${l.id}`, image: l.photos?.[0] ?? null, tag: `listing-${l.id}`,
@@ -171,7 +176,7 @@ Deno.serve(async (req) => {
   let body: { type?: string; id?: string } = {};
   try { body = await req.json(); } catch { return reply({ error: "Bad request" }, 400); }
   if (!body.id || !/^[0-9a-f-]{36}$/i.test(body.id)) return reply({ error: "Bad request" }, 400);
-  // The row is re-read here with the service role, so a caller can only re-announce a real, very recent row.
+  // The row is re-read here with the service role, and each row is announced only once (push_log).
   const sent = body.type === "messages" ? await onMessage(body.id) : body.type === "listings" ? await onListing(body.id) : 0;
   return reply({ ok: true, sent });
 });

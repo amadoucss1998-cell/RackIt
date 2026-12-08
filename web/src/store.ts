@@ -5,6 +5,7 @@ import {
 } from "./seed";
 import { deletePhoto, getLocalBlob } from "./photos";
 import * as C from "./cloud";
+import { unlinkPush } from "./push";
 
 const CLOUD = C.CLOUD;
 const newId = (_prefix: string) => crypto.randomUUID();
@@ -138,8 +139,9 @@ export const R = {
   recoveryQuestion: C.recoveryQuestion,
   resetPassword: C.resetPassword,
   setRecovery: C.setRecovery,
-  logout() {
+  async logout() {
     if (CLOUD) {
+      await unlinkPush();
       C.logout();
       Object.assign(s, { listings: [], reviews: [], favorites: [], conversations: [], messages: [], lastRead: {} });
     }

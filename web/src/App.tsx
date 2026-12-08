@@ -6,6 +6,7 @@ import {
   Nav, NavCtx, Screen, Stagger, StarLogo, ToastHost, TopBar, Wordmark, toast, useNav, useSinglePhotoPicker, SecurityQuestionPicker,
 } from "./ui";
 import Hero3D from "./Hero3D";
+import { listenPush, syncPush } from "./push";
 import { HomeTab } from "./screens/Home";
 import { SearchTab, CategoryScreen } from "./screens/Search";
 import { ListingDetailScreen } from "./screens/Listing";
@@ -347,6 +348,22 @@ function MainFlow() {
       if (extra > 0) history.go(-extra);
     },
   }), []);
+
+  // Notifications: open the chat or listing a notification points to (/chat/<id>, /listing/<id>).
+  useEffect(() => {
+    const open = (url: string) => {
+      const m = url.match(/^\/(chat|listing)\/([0-9a-f-]{36})/i);
+      if (!m) return;
+      nav.push(m[1] === "chat" ? { name: "chat", id: m[2] } : { name: "listing", id: m[2] });
+    };
+    if (/^\/(chat|listing)\//.test(location.pathname)) {
+      const url = location.pathname;
+      history.replaceState({ depth: 0 }, "", "/");
+      setTimeout(() => open(url), 50);
+    }
+    syncPush();
+    return listenPush(open);
+  }, [nav]);
 
   const top = stack[stack.length - 1];
   return (

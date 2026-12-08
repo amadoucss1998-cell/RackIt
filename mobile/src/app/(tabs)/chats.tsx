@@ -47,7 +47,7 @@ function ConversationRow({ c }: { c: Conversation }) {
         <Text numberOfLines={1} style={{ color: T.hi, fontSize: 17, fontWeight: unread ? "800" : "600" }}>{name}</Text>
         <Row gap={4}>
           <Text numberOfLines={1} style={{ flexShrink: 1, color: unread || typing ? T.hi : T.lo, fontWeight: unread ? "700" : "400", fontSize: 15 }}>{preview}</Text>
-          {last && <Text style={{ color: T.lo, fontSize: 15 }}>· {chatTime(last.at)}</Text>}
+          {last && <Text numberOfLines={1} style={{ color: T.lo, fontSize: 15, flexShrink: 0 }}>· {chatTime(last.at)}</Text>}
         </Row>
       </View>
       {unread && <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: T.blueLight }} />}

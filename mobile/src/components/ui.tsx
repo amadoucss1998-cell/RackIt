@@ -481,7 +481,6 @@ export function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
-export function openDial(phone: string) { Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`).catch(() => toast("Couldn't open the phone app")); }
 
 export function SecurityQuestionPicker({ question, answer, onQuestion, onAnswer }: { question: string; answer: string; onQuestion: (q: string) => void; onAnswer: (a: string) => void }) {
   return (

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { R, useStore } from "../../lib/store";
 import {
   Avatar, BottomBar, CircleBtn, Dialog, EmptyState, Glass, GhostButton, GradButton, HeartButton, ListingCarousel, ListingImage, PAD,
-  RatingStars, Row, Screen, SectionHeader, StatusPill, T, TopBar, openDial, toast, tx,
+  RatingStars, Row, Screen, SectionHeader, StatusPill, T, TopBar, toast, tx,
 } from "../../components/ui";
 import { OfferDialog, ReportDialog } from "../../components/dialogs";
 
@@ -171,7 +171,6 @@ export default function ListingDetail() {
           <GhostButton color={T.mid}>This item has been sold</GhostButton>
         ) : (
           <Row>
-            <GhostButton style={{ width: 56 }} onPress={() => openDial(l.sellerPhone)}>📞</GhostButton>
             <GhostButton style={{ flex: 1 }} onPress={() => setDialog("offer")}>💰 Offer</GhostButton>
             <GradButton style={{ flex: 1.2 }} onPress={chat}>💬 Chat</GradButton>
           </Row>

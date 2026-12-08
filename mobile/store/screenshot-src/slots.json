@@ -8,7 +8,7 @@
    "h": 504
   },
   {
-   "name": "tv1",
+   "name": "timberland",
    "x": 576,
    "y": 1545,
    "w": 480,
@@ -29,7 +29,7 @@
    "h": 551
   },
   {
-   "name": "tv1",
+   "name": "timberland",
    "x": 621,
    "y": 2400,
    "w": 525,
@@ -38,14 +38,14 @@
  ],
  "2-listing": [
   {
-   "name": "tv1",
+   "name": "balenciaga1",
    "x": 0,
    "y": 0,
    "w": 1206,
    "h": 1170
   },
   {
-   "name": "tv2",
+   "name": "balenciaga2",
    "x": 1206,
    "y": 0,
    "w": 1206,
@@ -54,7 +54,7 @@
  ],
  "3-chat": [
   {
-   "name": "tv1",
+   "name": "balenciaga1",
    "x": 60,
    "y": 231,
    "w": 132,
@@ -70,7 +70,7 @@
    "h": 551
   },
   {
-   "name": "tv1",
+   "name": "timberland",
    "x": 621,
    "y": 681,
    "w": 525,
@@ -91,14 +91,14 @@
    "h": 551
   },
   {
-   "name": "timberland",
+   "name": "slippers",
    "x": 60,
    "y": 2246,
    "w": 525,
    "h": 551
   },
   {
-   "name": "slippers",
+   "name": "shoes",
    "x": 621,
    "y": 2246,
    "w": 525,
@@ -107,21 +107,21 @@
  ],
  "5-chats": [
   {
-   "name": "tv1",
+   "name": "balenciaga1",
    "x": 174,
    "y": 486,
    "w": 66,
    "h": 66
   },
   {
-   "name": "balenciaga1",
+   "name": "timberland",
    "x": 174,
    "y": 720,
    "w": 66,
    "h": 66
   },
   {
-   "name": "redmi",
+   "name": "chain",
    "x": 174,
    "y": 954,
    "w": 66,
@@ -130,14 +130,14 @@
  ],
  "6-seller": [
   {
-   "name": "tv1",
+   "name": "balenciaga1",
    "x": 60,
    "y": 1371,
    "w": 525,
    "h": 551
   },
   {
-   "name": "timberland",
+   "name": "tv2",
    "x": 621,
    "y": 1371,
    "w": 525,

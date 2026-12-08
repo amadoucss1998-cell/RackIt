@@ -38,6 +38,13 @@ const emit = () => ctx!.emit();
 // RackIt signs in with phone + password; the phone number becomes a private login address.
 const digits = (p: string) => p.replace(/\D/g, "");
 const loginEmail = (phone: string) => `${digits(phone)}@phone.rackit.app`;
+// Phone numbers are private: other people's profiles are read without them. Your own number comes from your login address.
+const PROFILE_COLS = "id,name,county,area,photo_url,created_at";
+const phoneFromEmail = (email?: string | null) => (email ?? "").split("@")[0].replace(/\D/g, "");
+function setOwnPhone(email?: string | null) {
+  const me = S().users.find((u) => u.id === S().currentUserId);
+  if (me) me.phone = phoneFromEmail(email);
+}
 
 // ---------- row mapping ----------
 const ts = (v: string | null | undefined) => (v ? Date.parse(v) : 0);
@@ -82,7 +89,7 @@ async function ensureProfiles(ids: string[]) {
   const s = S();
   const missing = [...new Set(ids)].filter((id) => id && !s.users.some((u) => u.id === id));
   if (!missing.length) return;
-  const { data } = await sb!.from("profiles").select("*").in("id", missing);
+  const { data } = await sb!.from("profiles").select(PROFILE_COLS).in("id", missing);
   (data ?? []).forEach((p) => upsert(s.users, toUser(p)));
 }
 
@@ -208,7 +215,7 @@ export async function attach(c: { s: () => CloudState; emit: () => void }) {
   const uid = data.session?.user.id ?? null;
   S().currentUserId = uid;
   if (uid) {
-    try { await loadAll(); subscribe(); } catch (e) { fail("load RackIt", e); ready.value = true; emit(); }
+    try { await loadAll(); setOwnPhone(data.session?.user.email); subscribe(); } catch (e) { fail("load RackIt", e); ready.value = true; emit(); }
   } else { ready.value = true; emit(); }
   sb.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_OUT") { S().currentUserId = null; channel?.unsubscribe(); emit(); }
@@ -258,7 +265,7 @@ export async function login(phone: string, pin: string): Promise<string | null> 
   const { data, error } = await sb!.auth.signInWithPassword({ email: loginEmail(phone), password: pin });
   if (error) return /invalid/i.test(error.message) ? "Wrong phone number or password." : error.message;
   S().currentUserId = data.user.id;
-  try { await loadAll(); subscribe(); } catch (e) { fail("load RackIt", e); }
+  try { await loadAll(); setOwnPhone(data.user.email); subscribe(); } catch (e) { fail("load RackIt", e); }
   return null;
 }
 

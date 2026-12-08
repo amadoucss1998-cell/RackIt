@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { R, useStore } from "../store";
-import { Avatar, Backdrop, Dialog, Field, GhostButton, ListingGrid, RatingStars, SectionHeader, TopBar, openDial, useNav } from "../ui";
+import { Avatar, Backdrop, Dialog, Field, GhostButton, ListingGrid, RatingStars, SectionHeader, TopBar, useNav } from "../ui";
 
 export function SellerProfileScreen({ id }: { id: string }) {
   useStore();
@@ -31,11 +31,6 @@ export function SellerProfileScreen({ id }: { id: string }) {
               <div key={t as string} className="glass grow center" style={{ padding: 12 }}><div className="t-lg" style={{ fontSize: 22 }}>{v}</div><div className="tiny lo">{t}</div></div>
             ))}
           </div>
-          {!isMe && (
-            <div className="pad row" style={{ gap: 10 }}>
-              <GhostButton style={{ flex: 1 }} onClick={() => openDial(s.phone)}>📞 Call</GhostButton>
-            </div>
-          )}
           <div className="pad"><SectionHeader title={`For sale (${active.length})`} /></div>
           {active.length === 0 && <div className="pad mid">No items for sale right now.</div>}
           <ListingGrid list={active} />

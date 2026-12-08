@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { R, useStore } from "../store";
 import { Conversation } from "../seed";
 import {
-  Avatar, CircleBtn, EmptyState, Flag, IconBack, IconPhone, IconSearch, IconSend, ListingImage, Photo, Stagger,
-  openDial, useNav, useSinglePhotoPicker,
+  Avatar, CircleBtn, EmptyState, Flag, IconBack, IconSearch, IconSend, ListingImage, Photo, Stagger,
+  useNav, useSinglePhotoPicker,
 } from "../ui";
 import { OfferDialog } from "./Listing";
 import { openChat } from "../push";
@@ -122,7 +122,6 @@ export function ChatScreen({ id }: { id: string }) {
             <div className={`ms-sub clamp1 ${typing ? "on" : ""}`}>{typing ? "typing…" : c.title}</div>
           </span>
         </button>
-        <button className="ms-icon bouncy" aria-label="Call" onClick={() => openDial(R.otherPhone(c))}><IconPhone size={22} /></button>
       </header>
 
       {l && (

@@ -10,7 +10,7 @@ export default function Welcome() {
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, flexGrow: 1, justifyContent: "center" }}>
         <View style={{ alignItems: "center", marginBottom: 20 }}><TagLogo size={220} /></View>
         <Row gap={12}><Wordmark size={44} /><Flag w={54} h={30} /></Row>
-        <Text style={[tx.body, { fontSize: 16.5, marginTop: 6 }]}>Liberia's marketplace for pre-loved stuff. Sell fast, buy smart.</Text>
+        <Text style={[tx.body, { fontSize: 16.5, marginTop: 6 }]}>Liberia's marketplace for second-hand stuff. Sell fast, buy smart.</Text>
         <Row style={{ marginTop: 20 }}>
           {[["🆓", "Free to post"], ["💬", "In-app chat"], ["🛡️", "Safety first"]].map(([e, t]) => (
             <View key={t} style={{ flex: 1, alignItems: "center", borderRadius: 18, backgroundColor: "rgba(255,255,255,0.08)", paddingVertical: 12 }}>

@@ -1,6 +1,6 @@
 // RackIt "Forgot password" with a security question.
 //   { action: "question", phone }                      → { question }
-//   { action: "reset", phone, answer, password }       → { ok }   (5 wrong answers locks for 15 minutes)
+//   { action: "reset", phone, answer, password }       → { ok }   (every 5 wrong answers locks: 15 min, 30 min, 1 h … up to 24 h)
 //   { action: "set", question, answer }  + user's JWT  → { ok }   (add or change your question)
 // Deploy: supabase functions deploy recover --no-verify-jwt
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -84,12 +84,16 @@ Deno.serve(async (req) => {
     if (password.length < 8 || password.length > 72) return reply({ error: "Password must be at least 8 characters" }, 400);
     const ok = safeEqual(await hashAnswer(str(b.answer, 100), rec.salt), rec.answer_hash);
     if (!ok) {
-      const failed = rec.failed_attempts + 1;
-      await admin.from("account_recovery").update({
-        failed_attempts: failed >= 5 ? 0 : failed,
-        locked_until: failed >= 5 ? new Date(Date.now() + 15 * 60000).toISOString() : null,
-      }).eq("user_id", userId);
-      return reply({ error: failed >= 5 ? "Too many wrong answers. Try again in 15 minutes." : `That answer is not right. ${5 - failed} tries left.` }, 403);
+      // counted atomically in the database; the count is never reset by a lockout, so each lockout is longer
+      const { data: f } = await admin.rpc("recovery_fail", { p_user: userId });
+      const row = Array.isArray(f) ? f[0] : f;
+      const failed = row?.o_failed ?? rec.failed_attempts + 1;
+      const lockedUntil = row?.o_locked_until ? Date.parse(row.o_locked_until) : 0;
+      if (lockedUntil > Date.now()) {
+        const mins = Math.ceil((lockedUntil - Date.now()) / 60000);
+        return reply({ error: `Too many wrong answers. Try again in ${mins >= 60 ? Math.ceil(mins / 60) + " hour(s)" : mins + " minutes"}.` }, 429);
+      }
+      return reply({ error: `That answer is not right. ${5 - (failed % 5)} tries left.` }, 403);
     }
     const { error } = await admin.auth.admin.updateUserById(userId, { password });
     if (error) return reply({ error: "Couldn't change the password. Try again." }, 500);

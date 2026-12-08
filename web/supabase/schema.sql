@@ -336,3 +336,130 @@ drop trigger if exists messages_push on public.messages;
 create trigger messages_push after insert on public.messages for each row execute function public.notify_push();
 drop trigger if exists listings_push on public.listings;
 create trigger listings_push after insert on public.listings for each row execute function public.notify_push();
+-- ============================================================
+-- Security hardening (Dec 2026)
+-- ============================================================
+
+-- Only photos stored in RackIt's own bucket may be used (no outside tracking images)
+create or replace function public.is_rackit_photo(u text) returns boolean
+language sql immutable set search_path = public as $$
+  select u is null or u like 'https://odhqbnbmyyjuiqwrhate.supabase.co/storage/v1/object/public/photos/%'
+$$;
+create or replace function public.all_rackit_photos(arr text[]) returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(bool_and(public.is_rackit_photo(p)), true) from unnest(arr) p
+$$;
+
+-- 1. Phone numbers are private; profile edits limited to safe columns
+revoke all on public.profiles from anon, authenticated;
+grant select (id, name, county, area, photo_url, created_at) on public.profiles to anon, authenticated;
+grant update (name, county, area, photo_url) on public.profiles to authenticated;
+alter table public.profiles drop constraint if exists profiles_lengths_check;
+alter table public.profiles add constraint profiles_lengths_check
+  check (char_length(name) <= 60 and char_length(area) <= 60 and char_length(county) <= 40 and public.is_rackit_photo(photo_url));
+
+-- 2. Listings: users write content only (not views, saves or dates)
+revoke all on public.listings from anon, authenticated;
+grant select on public.listings to anon, authenticated;
+grant insert (id, seller_id, title, category_id, price, negotiable, condition, description, county, area, photos, status, delivery, boosted_at) on public.listings to authenticated;
+grant update (title, category_id, price, negotiable, condition, description, county, area, photos, status, delivery, boosted_at) on public.listings to authenticated;
+grant delete on public.listings to authenticated;
+alter table public.listings drop constraint if exists listings_safety_check;
+alter table public.listings add constraint listings_safety_check
+  check (cardinality(photos) <= 8 and public.all_rackit_photos(photos) and price <= 100000000
+         and char_length(category_id) <= 40 and char_length(condition) <= 40 and char_length(county) <= 40 and char_length(area) <= 60);
+create or replace function public.guard_listing() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.boosted_at is not null and new.boosted_at > now() then new.boosted_at := now(); end if;  -- no pinning to the top forever
+  return new;
+end $$;
+drop trigger if exists listings_guard on public.listings;
+create trigger listings_guard before insert or update on public.listings for each row execute function public.guard_listing();
+
+-- 3. Conversations: title always comes from the listing; only your own "read" marker can change
+revoke all on public.conversations from anon, authenticated;
+grant select on public.conversations to authenticated;
+grant insert (id, listing_id, buyer_id, seller_id, title) on public.conversations to authenticated;
+grant update (buyer_read_at, seller_read_at) on public.conversations to authenticated;
+create or replace function public.guard_conversation() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    select l.title into new.title from public.listings l where l.id = new.listing_id;
+  else
+    if auth.uid() = old.buyer_id then new.seller_read_at := old.seller_read_at; end if;
+    if auth.uid() = old.seller_id then new.buyer_read_at := old.buyer_read_at; end if;
+    if new.buyer_read_at > now() then new.buyer_read_at := now(); end if;
+    if new.seller_read_at > now() then new.seller_read_at := now(); end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.guard_conversation() from public, anon, authenticated;
+drop trigger if exists conversations_guard on public.conversations;
+create trigger conversations_guard before insert or update on public.conversations for each row execute function public.guard_conversation();
+
+-- 4. Messages: no back-dating, photos from RackIt only
+revoke all on public.messages from anon, authenticated;
+grant select on public.messages to authenticated;
+grant insert (id, conversation_id, sender_id, text, photo_url, offer) on public.messages to authenticated;
+alter table public.messages drop constraint if exists messages_safety_check;
+alter table public.messages add constraint messages_safety_check
+  check (public.is_rackit_photo(photo_url) and (offer is null or offer <= 100000000));
+
+-- 5. Reviews: real name only, and only from someone who has chatted with the seller
+revoke all on public.reviews from anon, authenticated;
+grant select on public.reviews to anon, authenticated;
+grant insert (id, seller_id, author_id, author_name, rating, text) on public.reviews to authenticated;
+create or replace function public.guard_review() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  select p.name into new.author_name from public.profiles p where p.id = new.author_id;
+  new.created_at := now();
+  return new;
+end $$;
+revoke execute on function public.guard_review() from public, anon, authenticated;
+drop trigger if exists reviews_guard on public.reviews;
+create trigger reviews_guard before insert on public.reviews for each row execute function public.guard_review();
+drop policy if exists "reviews insert own" on public.reviews;
+create policy "reviews insert own" on public.reviews for insert to authenticated with check (
+  auth.uid() = author_id and exists (
+    select 1 from public.conversations c
+    where (c.buyer_id = auth.uid() and c.seller_id = reviews.seller_id)
+       or (c.seller_id = auth.uid() and c.buyer_id = reviews.seller_id)));
+
+-- 6. Favorites, reports, push: least privilege
+revoke all on public.favorites from anon, authenticated;
+grant select, insert, delete on public.favorites to authenticated;
+revoke all on public.reports from anon, authenticated;
+grant insert on public.reports to authenticated;
+revoke all on public.push_subscriptions from anon, authenticated;
+grant select, insert, delete on public.push_subscriptions to authenticated;
+grant update (notify_messages, notify_listings) on public.push_subscriptions to authenticated;
+alter table public.push_subscriptions drop constraint if exists push_subscriptions_lengths_check;
+alter table public.push_subscriptions add constraint push_subscriptions_lengths_check
+  check (char_length(token) <= 1000 and coalesce(char_length(p256dh), 0) <= 200 and coalesce(char_length(auth), 0) <= 100 and coalesce(char_length(platform), 0) <= 200);
+
+-- 7. Each message/listing is announced at most once (stops replaying the push function)
+create table if not exists public.push_log (
+  kind text not null, row_id uuid not null, sent_at timestamptz not null default now(),
+  primary key (kind, row_id)
+);
+alter table public.push_log enable row level security;
+revoke all on public.push_log from anon, authenticated;
+
+-- 8. Password-recovery guesses: counted atomically, lockouts grow (15 min, 30 min, 1 h ... up to 24 h)
+create or replace function public.recovery_fail(p_user uuid)
+returns table (o_failed integer, o_locked_until timestamptz)
+language plpgsql security definer set search_path = public as $$
+begin
+  return query
+  update public.account_recovery r
+     set failed_attempts = r.failed_attempts + 1,
+         locked_until = case when (r.failed_attempts + 1) % 5 = 0
+           then now() + least(interval '24 hours', interval '15 minutes' * power(2, ((r.failed_attempts + 1) / 5) - 1))
+           else r.locked_until end
+   where r.user_id = p_user
+  returning r.failed_attempts, r.locked_until;
+end $$;
+revoke execute on function public.recovery_fail(uuid) from public, anon, authenticated;

@@ -1,0 +1,16 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://odhqbnbmyyjuiqwrhate.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kaHFibmJteXlqdWlxd3JoYXRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0ODU4MjksImV4cCI6MjExMjA2MTgyOX0.bFcMZVFnHAjvNAoORHaSbifdXMQPtCy_1PHILO26ah8"
+      }
+    },
+    "preview": { "extends": "base", "distribution": "internal", "android": { "buildType": "apk" } },
+    "production": { "extends": "base", "autoIncrement": true }
+  },
+  "submit": {
+    "production": { "ios": { "ascAppId": "REPLACE_WITH_APPLE_ID_FROM_APP_STORE_CONNECT" } }
+  }
+}

@@ -245,3 +245,25 @@ create table if not exists public.account_recovery (
 );
 alter table public.account_recovery enable row level security;
 revoke all on public.account_recovery from anon, authenticated;
+
+-- ============================================================
+-- Reports (App Store rule 1.2: users can flag listings and people). Only the RackIt team reads them
+-- in the Supabase dashboard; users can only add reports.
+-- ============================================================
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references public.profiles (id) on delete cascade,
+  listing_id uuid references public.listings (id) on delete set null,
+  reported_user_id uuid references public.profiles (id) on delete set null,
+  reason text not null check (char_length(reason) between 2 and 500),
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+alter table public.reports enable row level security;
+do $$ begin
+  create policy "reports insert own" on public.reports for insert to authenticated with check (reporter_id = auth.uid());
+exception when duplicate_object then null;
+end $$;
+revoke all on public.reports from anon;
+revoke select, update, delete on public.reports from authenticated;
+grant insert on public.reports to authenticated;

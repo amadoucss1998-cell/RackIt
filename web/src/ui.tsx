@@ -52,7 +52,6 @@ export const IconChat = ic("M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H8l-4 3V6a1 1 
 export const IconPerson = ic("M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm-8 9c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z", true);
 export const IconBack = ic("M19 12H5m6-7-7 7 7 7");
 export const IconShare = ic("M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4m0-11-6.8 4");
-export const IconPhone = ic("M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z", true);
 export const IconSend = ic("M3 20.5 21 12 3 3.5l.01 6.6L15 12 3.01 13.9z", true);
 export const IconPlus = ic("M12 5v14M5 12h14");
 export const IconEdit = ic("M4 20h4L19 9l-4-4L4 16zM14 6l4 4");
@@ -439,7 +438,6 @@ export function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
-export function openDial(phone: string) { window.location.href = `tel:${phone}`; }
 
 // ---------- security question (sign-up, forgot password, profile) ----------
 export function SecurityQuestionPicker({ question, answer, onQuestion, onAnswer }: { question: string; answer: string; onQuestion: (q: string) => void; onAnswer: (a: string) => void }) {

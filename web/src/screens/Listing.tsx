@@ -3,7 +3,7 @@ import { R, useStore } from "../store";
 import { Listing } from "../seed";
 import {
   AnimatedMoney, Avatar, Backdrop, Chip, CircleBtn, Dialog, Field, GhostButton, GradButton, HeartButton, IconBack, IconShare,
-  ListingCarousel, ListingImage, RatingStars, SectionHeader, StatusPill, openDial, toast, useNav,
+  ListingCarousel, ListingImage, RatingStars, SectionHeader, StatusPill, toast, useNav,
 } from "../ui";
 
 export function ListingDetailScreen({ id }: { id: string }) {
@@ -174,7 +174,6 @@ export function ListingDetailScreen({ id }: { id: string }) {
           <GhostButton style={{ width: "100%" }} color="var(--mid)">This item has been sold</GhostButton>
         ) : (
           <div className="row" style={{ gap: 10 }}>
-            <GhostButton size="lg" style={{ width: 56, padding: 0 }} onClick={() => openDial(l.sellerPhone)}>📞</GhostButton>
             <GhostButton size="lg" style={{ flex: 1 }} onClick={() => setOfferOpen(true)}>💰 Offer</GhostButton>
             <GradButton style={{ flex: 1.2 }} onClick={() => nav.push({ name: "chat", id: R.openChat(l) })}>💬 Chat</GradButton>
           </div>

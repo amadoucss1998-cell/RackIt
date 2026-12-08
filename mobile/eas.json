@@ -11,6 +11,6 @@
     "production": { "extends": "base", "autoIncrement": true }
   },
   "submit": {
-    "production": { "ios": { "ascAppId": "REPLACE_WITH_APPLE_ID_FROM_APP_STORE_CONNECT" } }
+    "production": { "ios": { "ascAppId": "6844521634" } }
   }
 }

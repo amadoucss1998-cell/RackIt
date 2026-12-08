@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { enablePush, getPrefs, needsHomeScreen, pushSupported, setPrefs, PushPrefs } from "../push";
 import { R, useStore } from "../store";
 import { counties } from "../seed";
 import { deletePhoto } from "../photos";
 import {
   Avatar, Backdrop, Chip, CurrencyToggle, Dialog, EmptyState, Field, FieldLabel, GhostButton, GradButton, IconEdit, ListingGrid,
-  RatingStars, SectionHeader, Segmented, Stagger, TopBar, toast, useNav, useSinglePhotoPicker, SecurityQuestionPicker,
+  RatingStars, SectionHeader, Segmented, Stagger, TopBar, ToggleCard, toast, useNav, useSinglePhotoPicker, SecurityQuestionPicker,
 } from "../ui";
 
 export function ProfileTab() {
@@ -17,6 +18,9 @@ export function ProfileTab() {
   const [secA, setSecA] = useState("");
   const [secErr, setSecErr] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState(String(R.state.lrdRate));
+  const [prefs, setPrefsState] = useState<PushPrefs>({ on: false, messages: true, listings: true });
+  const [pushBusy, setPushBusy] = useState(false);
+  useEffect(() => { getPrefs().then(setPrefsState).catch(() => {}); }, [dialog]);
   const [pick, pickerEl] = useSinglePhotoPicker((ref) => { if (user?.photo) deletePhoto(user.photo); R.setProfilePhoto(ref); });
   if (!user) return null;
   const mine = R.myListings();
@@ -68,6 +72,7 @@ export function ProfileTab() {
             <SettingRow emoji="✏️" title="Edit profile" subtitle="Name, county and town" onClick={() => nav.push({ name: "editProfile" })} />
             <SettingRow emoji="💱" title="Currency" subtitle={R.state.currency === "LRD" ? "Liberian dollar (L$)" : "US dollar ($)"} onClick={() => R.toggleCurrency()} />
             <SettingRow emoji="📈" title="Exchange rate" subtitle={`US$1 = L$${R.state.lrdRate}`} onClick={() => { setRateDraft(String(R.state.lrdRate)); setDialog("rate"); }} />
+            <SettingRow emoji="🔔" title="Notifications" subtitle={prefs.on ? "On for new messages and listings" : "Get alerts for messages and new items"} onClick={() => setDialog("notif")} />
             <SettingRow emoji="🔑" title="Security question" subtitle="Used to reset a forgotten password" onClick={() => { setSecQ(""); setSecA(""); setSecErr(null); setDialog("security"); }} />
             <SettingRow emoji="🛡️" title="Safety tips" subtitle="How to buy and sell safely" onClick={() => nav.push({ name: "safety" })} />
           </div>
@@ -101,6 +106,32 @@ export function ProfileTab() {
         }}>
           <SecurityQuestionPicker question={secQ} answer={secA} onQuestion={(q) => { setSecQ(q); setSecErr(null); }} onAnswer={(a) => { setSecA(a); setSecErr(null); }} />
           {secErr && <div className="small" style={{ color: "var(--red-light)", marginTop: 8 }}>{secErr}</div>}
+        </Dialog>
+      )}
+      {dialog === "notif" && (
+        <Dialog title="Notifications" confirm="Done" cancel={null} onDismiss={() => setDialog(null)} onConfirm={() => setDialog(null)}>
+          {!prefs.on ? (
+            <div className="stack-sm">
+              <div className="mid">Get an alert on this device when someone messages you or a new item is posted on RackIt.</div>
+              {!pushSupported() && <div className="small lo">This browser doesn't support notifications. Try Chrome, Edge or Firefox, or the RackIt app.</div>}
+              {pushSupported() && needsHomeScreen() && <div className="small lo">On iPhone: tap Share → Add to Home Screen, open RackIt from your Home Screen, then turn on notifications here.</div>}
+              <GradButton style={{ width: "100%" }} disabled={pushBusy || !pushSupported()} onClick={async () => {
+                setPushBusy(true);
+                const err = await enablePush();
+                setPushBusy(false);
+                if (err) return toast(err);
+                setPrefsState(await getPrefs());
+                toast("Notifications are on 🔔");
+              }}>{pushBusy ? "Turning on…" : "Turn on notifications"}</GradButton>
+            </div>
+          ) : (
+            <div className="stack-sm">
+              <ToggleCard emoji="💬" title="New messages" subtitle="When a buyer or seller writes to you" on={prefs.messages}
+                onChange={(b) => { setPrefsState({ ...prefs, messages: b }); setPrefs({ messages: b }); }} />
+              <ToggleCard emoji="🆕" title="New listings" subtitle="When someone posts a new item" on={prefs.listings}
+                onChange={(b) => { setPrefsState({ ...prefs, listings: b }); setPrefs({ listings: b }); }} />
+            </div>
+          )}
         </Dialog>
       )}
       {dialog === "logout" && (

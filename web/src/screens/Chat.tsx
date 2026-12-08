@@ -6,6 +6,7 @@ import {
   openDial, useNav, useSinglePhotoPicker,
 } from "../ui";
 import { OfferDialog } from "./Listing";
+import { openChat } from "../push";
 
 function chatTime(at: number) {
   const d = new Date(at), now = new Date();
@@ -84,6 +85,11 @@ export function ChatScreen({ id }: { id: string }) {
   const [attach, pickerEl] = useSinglePhotoPicker((ref) => R.sendMessage(id, "", ref));
   const msgs = c ? R.messagesFor(id) : [];
   const typing = R.isTyping(id);
+
+  useEffect(() => {
+    openChat.id = id;
+    return () => { if (openChat.id === id) openChat.id = null; };
+  }, [id]);
 
   useEffect(() => {
     if (!c) return;

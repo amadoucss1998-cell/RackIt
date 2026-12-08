@@ -245,3 +245,94 @@ create table if not exists public.account_recovery (
 );
 alter table public.account_recovery enable row level security;
 revoke all on public.account_recovery from anon, authenticated;
+
+-- ============================================================
+-- Reports (App Store rule 1.2: users can flag listings and people). Only the RackIt team reads them
+-- in the Supabase dashboard; users can only add reports.
+-- ============================================================
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references public.profiles (id) on delete cascade,
+  listing_id uuid references public.listings (id) on delete set null,
+  reported_user_id uuid references public.profiles (id) on delete set null,
+  reason text not null check (char_length(reason) between 2 and 500),
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+alter table public.reports enable row level security;
+do $$ begin
+  create policy "reports insert own" on public.reports for insert to authenticated with check (reporter_id = auth.uid());
+exception when duplicate_object then null;
+end $$;
+revoke all on public.reports from anon;
+revoke select, update, delete on public.reports from authenticated;
+grant insert on public.reports to authenticated;
+
+-- ============================================================
+-- Push notifications (new messages, new listings) for the website, iPhone and Android apps.
+-- Each phone/browser registers here; the "push" Edge Function sends the notifications.
+-- ============================================================
+create extension if not exists pg_net with schema extensions;
+
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('expo', 'web')),
+  token text not null unique,          -- Expo push token, or the browser's push endpoint
+  p256dh text,                         -- web push keys
+  auth text,
+  platform text,
+  notify_messages boolean not null default true,
+  notify_listings boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions (user_id);
+alter table public.push_subscriptions enable row level security;
+do $$ begin
+  create policy "push subs own select" on public.push_subscriptions for select to authenticated using (user_id = auth.uid());
+  create policy "push subs own insert" on public.push_subscriptions for insert to authenticated with check (user_id = auth.uid());
+  create policy "push subs own update" on public.push_subscriptions for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  create policy "push subs own delete" on public.push_subscriptions for delete to authenticated using (user_id = auth.uid());
+exception when duplicate_object then null;
+end $$;
+revoke all on public.push_subscriptions from anon;
+
+-- A device that changes owner (logout + login as someone else) moves to the new account.
+create or replace function public.claim_push_token(p_kind text, p_token text, p_p256dh text, p_auth text, p_platform text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  insert into public.push_subscriptions (user_id, kind, token, p256dh, auth, platform)
+  values (auth.uid(), p_kind, p_token, p_p256dh, p_auth, p_platform)
+  on conflict (token) do update set user_id = auth.uid(), kind = excluded.kind, p256dh = excluded.p256dh,
+    auth = excluded.auth, platform = excluded.platform, updated_at = now();
+end $$;
+revoke execute on function public.claim_push_token(text, text, text, text, text) from public, anon;
+grant execute on function public.claim_push_token(text, text, text, text, text) to authenticated;
+
+-- VAPID keys for web push (created by the Edge Function on first use; never readable over the API)
+create table if not exists public.push_config (
+  id int primary key default 1 check (id = 1),
+  vapid_public text not null,
+  vapid_private_jwk jsonb not null
+);
+alter table public.push_config enable row level security;
+revoke all on public.push_config from anon, authenticated;
+
+create or replace function public.notify_push()
+returns trigger language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform net.http_post(
+    url := 'https://odhqbnbmyyjuiqwrhate.supabase.co/functions/v1/push',
+    body := jsonb_build_object('type', TG_TABLE_NAME, 'id', NEW.id),
+    headers := '{"Content-Type": "application/json"}'::jsonb
+  );
+  return NEW;
+end $$;
+revoke execute on function public.notify_push() from public, anon, authenticated;
+
+drop trigger if exists messages_push on public.messages;
+create trigger messages_push after insert on public.messages for each row execute function public.notify_push();
+drop trigger if exists listings_push on public.listings;
+create trigger listings_push after insert on public.listings for each row execute function public.notify_push();

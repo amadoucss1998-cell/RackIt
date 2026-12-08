@@ -153,7 +153,7 @@ function Welcome({ onSignUp, onLogin }: { onSignUp: () => void; onLogin: () => v
         <div style={{ height: 300 }}><Hero3D scale={0.95} /></div>
         <Stagger i={0}>
           <div className="row" style={{ gap: 12 }}><Wordmark size={44} /><Flag w={54} h={30} /></div>
-          <p className="body-l mid" style={{ margin: "6px 0 0" }}>Liberia's marketplace for pre-loved stuff. Sell fast, buy smart.</p>
+          <p className="body-l mid" style={{ margin: "6px 0 0" }}>Liberia's marketplace for second-hand stuff. Sell fast, buy smart.</p>
         </Stagger>
         <div style={{ height: 20 }} />
         <Stagger i={1}>

@@ -7,6 +7,7 @@ import { R, useStore } from "../../lib/store";
 import { pickImages, upload } from "../../lib/photos";
 import { Avatar, Dialog, EmptyState, GhostButton, ListingImage, Photo, Row, Screen, T, TopBar, openDial, toast, tx } from "../../components/ui";
 import { OfferDialog, ReportDialog } from "../../components/dialogs";
+import { openChat } from "../../lib/push";
 
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|‍|️){1,8}$/u;
 const GROUP_GAP = 3 * 60000;
@@ -32,6 +33,10 @@ export default function Chat() {
   const msgs = c ? R.messagesFor(id) : [];
   const typing = R.isTyping(id);
 
+  useEffect(() => {
+    openChat.id = id;
+    return () => { if (openChat.id === id) openChat.id = null; };
+  }, [id]);
   useEffect(() => { if (c) R.markRead(id); }, [msgs.length, typing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!c) return <Screen><TopBar title="" /><EmptyState emoji="💬" title="Chat not found" subtitle="This conversation is no longer available." /></Screen>;

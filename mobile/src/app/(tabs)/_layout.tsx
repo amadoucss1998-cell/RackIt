@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
+import { listenTaps, registerPush } from "../../lib/push";
 import { router } from "expo-router";
 import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
 import { LinearGradient } from "expo-linear-gradient";
@@ -47,6 +49,11 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 }
 
 export default function TabsLayout() {
+  // Notifications: link this phone to the account (asks for permission the first time) and open tapped notifications.
+  useEffect(() => {
+    registerPush(true).catch(() => {});
+    return listenTaps((url) => router.push(url as never));
+  }, []);
   return (
     <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: T.ink } }}>
       <Tabs.Screen name="index" />

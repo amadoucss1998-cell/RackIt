@@ -6,6 +6,7 @@ import { randomUUID } from "expo-crypto";
 import { Conversation, Listing, Message, SellerReview, User, categories } from "./seed";
 import { deletePhoto, Picked, upload } from "./photos";
 import * as C from "./cloud";
+import { unlinkPush } from "./push";
 
 const CLOUD = C.CLOUD;
 const KEY = "rackit_mobile_prefs_v1";
@@ -107,8 +108,9 @@ export const R = {
     s.currentUserId = null;
     save();
   },
-  logout() { if (CLOUD) C.logout(); R.clearData(); },
+  async logout() { if (CLOUD) { await unlinkPush().catch(() => {}); C.logout(); } R.clearData(); },
   async deleteAccount(): Promise<string | null> {
+    await unlinkPush().catch(() => {});
     const err = await C.deleteAccount();
     if (!err) R.clearData();
     return err;

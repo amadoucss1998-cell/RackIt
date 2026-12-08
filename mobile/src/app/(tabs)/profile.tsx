@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getPrefs, PushPrefs, registerPush, setPrefs } from "../../lib/push";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,7 +7,7 @@ import { R, useStore } from "../../lib/store";
 import { deletePhoto, pickImages, upload } from "../../lib/photos";
 import {
   PRIVACY_URL, TERMS_URL, Avatar, CurrencyToggle, Dialog, EmptyState, Field, Glass, GhostButton, GradButton, ListingGrid, PAD, RatingStars, Row, Screen,
-  SectionHeader, Segmented, SecurityQuestionPicker, T, toast, tx,
+  SectionHeader, Segmented, SecurityQuestionPicker, T, ToggleCard, toast, tx,
 } from "../../components/ui";
 
 
@@ -22,6 +23,8 @@ export default function Profile() {
   const [rateDraft, setRateDraft] = useState(String(R.state.lrdRate));
   const [delText, setDelText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [prefs, setPrefsState] = useState<PushPrefs>({ on: false, messages: true, listings: true });
+  useEffect(() => { getPrefs().then(setPrefsState).catch(() => {}); }, [dialog]);
   if (!user) return null;
   const mine = R.myListings();
   const active = mine.filter((l) => l.status === "Active");
@@ -80,6 +83,7 @@ export default function Profile() {
             <SettingRow emoji="✏️" title="Edit profile" subtitle="Name, county and town" onPress={() => router.push("/edit-profile")} />
             <SettingRow emoji="💱" title="Currency" subtitle={R.state.currency === "LRD" ? "Liberian dollar (L$)" : "US dollar ($)"} onPress={() => R.toggleCurrency()} />
             <SettingRow emoji="📈" title="Exchange rate" subtitle={`US$1 = L$${R.state.lrdRate}`} onPress={() => { setRateDraft(String(R.state.lrdRate)); setDialog("rate"); }} />
+            <SettingRow emoji="🔔" title="Notifications" subtitle={prefs.on ? "On for new messages and listings" : "Get alerts for messages and new items"} onPress={() => setDialog("notif")} />
             <SettingRow emoji="🔑" title="Security question" subtitle="Used to reset a forgotten password" onPress={() => { setSecQ(""); setSecA(""); setSecErr(null); setDialog("security"); }} />
             <SettingRow emoji="🚫" title="Blocked users" subtitle={`${R.state.blocked.length} blocked`} onPress={() => router.push("/blocked")} />
             <SettingRow emoji="🛡️" title="Safety tips" subtitle="How to buy and sell safely" onPress={() => router.push("/safety")} />
@@ -112,6 +116,24 @@ export default function Profile() {
       }}>
         <SecurityQuestionPicker question={secQ} answer={secA} onQuestion={(q) => { setSecQ(q); setSecErr(null); }} onAnswer={(a) => { setSecA(a); setSecErr(null); }} />
         {secErr ? <Text style={{ color: T.redLight }}>{secErr}</Text> : null}
+      </Dialog>
+      <Dialog visible={dialog === "notif"} title="Notifications" confirm="Done" cancel={null} onDismiss={() => setDialog(null)} onConfirm={() => setDialog(null)}>
+        {!prefs.on ? (<>
+          <Text style={tx.body}>Get an alert when someone messages you or a new item is posted on RackIt.</Text>
+          <GradButton disabled={busy} onPress={async () => {
+            setBusy(true);
+            const err = await registerPush(true);
+            setBusy(false);
+            if (err) return toast(err);
+            setPrefsState(await getPrefs());
+            toast("Notifications are on 🔔");
+          }}>{busy ? "Turning on…" : "Turn on notifications"}</GradButton>
+        </>) : (<>
+          <ToggleCard emoji="💬" title="New messages" subtitle="When a buyer or seller writes to you" on={prefs.messages}
+            onChange={(b) => { setPrefsState({ ...prefs, messages: b }); setPrefs({ messages: b }); }} />
+          <ToggleCard emoji="🆕" title="New listings" subtitle="When someone posts a new item" on={prefs.listings}
+            onChange={(b) => { setPrefsState({ ...prefs, listings: b }); setPrefs({ listings: b }); }} />
+        </>)}
       </Dialog>
       <Dialog visible={dialog === "logout"} title="Log out?" confirm="Log out" onDismiss={() => setDialog(null)} onConfirm={() => { setDialog(null); R.logout(); }}>
         <Text style={tx.body}>You'll need your phone number and password to log back in.</Text>

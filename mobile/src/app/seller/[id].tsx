@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { R, useStore } from "../../lib/store";
 import {
   Avatar, CircleBtn, Dialog, EmptyState, Field, Glass, GhostButton, ListingGrid, PAD, RatingStars, Row, Screen, SectionHeader, T, TopBar,
-  openDial, openWhatsApp, toast, tx,
+  openDial, toast, tx,
 } from "../../components/ui";
 import { ReportDialog } from "../../components/dialogs";
 
@@ -41,7 +41,6 @@ export default function SellerProfile() {
         {!isMe && (
           <Row style={{ paddingHorizontal: PAD }}>
             <GhostButton style={{ flex: 1 }} onPress={() => openDial(s.phone)}>📞 Call</GhostButton>
-            <GhostButton style={{ flex: 1 }} onPress={() => openWhatsApp(s.phone)}>🟢 WhatsApp</GhostButton>
           </Row>
         )}
         <SectionHeader title={`For sale (${active.length})`} />

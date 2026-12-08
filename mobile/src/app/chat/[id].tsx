@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { R, useStore } from "../../lib/store";
 import { pickImages, upload } from "../../lib/photos";
-import { Avatar, Dialog, EmptyState, GhostButton, ListingImage, Photo, Row, Screen, T, TopBar, openDial, openWhatsApp, toast, tx } from "../../components/ui";
+import { Avatar, Dialog, EmptyState, GhostButton, ListingImage, Photo, Row, Screen, T, TopBar, openDial, toast, tx } from "../../components/ui";
 import { OfferDialog, ReportDialog } from "../../components/dialogs";
 
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|‍|️){1,8}$/u;
@@ -68,7 +68,6 @@ export default function Chat() {
           </View>
         </Pressable>
         <Pressable accessibilityLabel="Call" onPress={() => openDial(R.otherPhone(c))} style={{ padding: 8 }}><Text style={{ fontSize: 20 }}>📞</Text></Pressable>
-        <Pressable accessibilityLabel="WhatsApp" onPress={() => openWhatsApp(R.otherPhone(c))} style={{ padding: 8 }}><Text style={{ fontSize: 20 }}>🟢</Text></Pressable>
         <Pressable accessibilityLabel="More" onPress={() => setDialog("menu")} style={{ padding: 8 }}><Text style={{ color: T.hi, fontSize: 20, fontWeight: "900" }}>⋯</Text></Pressable>
       </View>
 

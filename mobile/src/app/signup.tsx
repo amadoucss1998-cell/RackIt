@@ -48,7 +48,7 @@ export default function SignUp() {
             <View style={{ flex: 1 }}><Text style={tx.md}>Profile photo</Text><Text style={tx.small}>Buyers trust sellers with a photo</Text></View>
           </Row>
           <Field value={name} onChange={(v) => { setName(v.slice(0, 40)); setError(null); }} label="Full name" placeholder="e.g. Musu Kollie" autoCapitalize="words" />
-          <Field value={phone} onChange={(v) => { setPhone(phoneFilter(v)); setError(null); }} label="Phone / WhatsApp" placeholder="0770 123 456" keyboard="phone-pad" />
+          <Field value={phone} onChange={(v) => { setPhone(phoneFilter(v)); setError(null); }} label="Phone number" placeholder="0770 123 456" keyboard="phone-pad" />
           <Field value={pin} onChange={(v) => { setPin(v); setError(null); }} label="Create a password (8+ characters)" secure />
           <Field value={pin2} onChange={(v) => { setPin2(v); setError(null); }} label="Confirm password" secure />
           <FieldLabel>Your county</FieldLabel>

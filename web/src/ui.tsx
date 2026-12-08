@@ -440,11 +440,6 @@ export function greeting() {
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 export function openDial(phone: string) { window.location.href = `tel:${phone}`; }
-export function openWhatsApp(phone: string) {
-  const d = phone.replace(/\D/g, "");
-  const intl = d.startsWith("0") ? "231" + d.slice(1) : d;
-  window.open(`https://wa.me/${intl}`, "_blank", "noopener");
-}
 
 // ---------- security question (sign-up, forgot password, profile) ----------
 export function SecurityQuestionPicker({ question, answer, onQuestion, onAnswer }: { question: string; answer: string; onQuestion: (q: string) => void; onAnswer: (a: string) => void }) {

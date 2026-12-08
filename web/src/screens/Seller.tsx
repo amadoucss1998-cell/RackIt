@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { R, useStore } from "../store";
-import { Avatar, Backdrop, Dialog, Field, GhostButton, ListingGrid, RatingStars, SectionHeader, TopBar, openDial, openWhatsApp, useNav } from "../ui";
+import { Avatar, Backdrop, Dialog, Field, GhostButton, ListingGrid, RatingStars, SectionHeader, TopBar, openDial, useNav } from "../ui";
 
 export function SellerProfileScreen({ id }: { id: string }) {
   useStore();
@@ -34,7 +34,6 @@ export function SellerProfileScreen({ id }: { id: string }) {
           {!isMe && (
             <div className="pad row" style={{ gap: 10 }}>
               <GhostButton style={{ flex: 1 }} onClick={() => openDial(s.phone)}>📞 Call</GhostButton>
-              <GhostButton style={{ flex: 1 }} onClick={() => openWhatsApp(s.phone)}>🟢 WhatsApp</GhostButton>
             </div>
           )}
           <div className="pad"><SectionHeader title={`For sale (${active.length})`} /></div>

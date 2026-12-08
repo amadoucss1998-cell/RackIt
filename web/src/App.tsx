@@ -236,7 +236,7 @@ function SignUp({ onBack, onLogin }: { onBack: () => void; onLogin: () => void }
             {pickerEl}
           </div>
           <Field value={name} onChange={(v) => { setName(v.slice(0, 40)); setError(null); }} label="Full name" placeholder="e.g. Musu Kollie" />
-          <Field value={phone} onChange={(v) => { setPhone(phoneFilter(v)); setError(null); }} label="Phone / WhatsApp" placeholder="0770 123 456" type="tel" inputMode="tel" />
+          <Field value={phone} onChange={(v) => { setPhone(phoneFilter(v)); setError(null); }} label="Phone number" placeholder="0770 123 456" type="tel" inputMode="tel" />
           <Field value={pin} onChange={(v) => { setPin(v); setError(null); }} label="Create a password (8+ characters)" type="password" />
           <Field value={pin2} onChange={(v) => { setPin2(v); setError(null); }} label="Confirm password" type="password" />
           <FieldLabel>Your county</FieldLabel>

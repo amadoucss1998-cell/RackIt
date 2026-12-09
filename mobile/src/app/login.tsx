@@ -25,6 +25,12 @@ export default function Login() {
           <Pressable onPress={() => router.push("/forgot")} style={{ alignSelf: "center", padding: 8 }}>
             <Text style={{ color: T.redLight, fontWeight: "700" }}>Forgot password?</Text>
           </Pressable>
+          <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 4 }}>
+            <Text style={tx.body}>New to RackIt?</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.replace("/signup")} style={{ padding: 8 }}>
+              <Text style={{ color: T.redLight, fontWeight: "700" }}>Create an account</Text>
+            </Pressable>
+          </View>
           <View style={{ height: 40 }} />
         </ScrollView>
       </KeyboardAvoidingView>

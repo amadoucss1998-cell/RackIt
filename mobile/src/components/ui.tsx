@@ -145,6 +145,13 @@ export function Flag({ w = 26, h = 15 }: { w?: number; h?: number }) {
 }
 
 // ---------- controls ----------
+// Button labels may arrive as several pieces ("🚩 Report " + name); join plain text so it always renders inside <Text>.
+function labelText(children: React.ReactNode): string | null {
+  const parts = React.Children.toArray(children);
+  if (parts.length === 0) return null;
+  return parts.every((c) => typeof c === "string" || typeof c === "number") ? parts.join("") : null;
+}
+
 export function GradButton({ children, onPress, disabled, sm, style }: {
   children: React.ReactNode; onPress?: () => void; disabled?: boolean; sm?: boolean; style?: StyleProp<ViewStyle>;
 }) {
@@ -152,7 +159,7 @@ export function GradButton({ children, onPress, disabled, sm, style }: {
     <Pressable disabled={disabled} onPress={() => { tap(); onPress?.(); }} style={({ pressed }) => [{ opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
       <LinearGradient colors={[T.blue, T.red]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={{ height: sm ? 44 : 56, borderRadius: sm ? 14 : 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 }}>
-        {typeof children === "string" ? <Text style={{ color: "#fff", fontWeight: "800", fontSize: sm ? 14 : 16 }}>{children}</Text> : children}
+        {labelText(children) != null ? <Text style={{ color: "#fff", fontWeight: "800", fontSize: sm ? 14 : 16 }}>{labelText(children)}</Text> : children}
       </LinearGradient>
     </Pressable>
   );
@@ -166,7 +173,7 @@ export function GhostButton({ children, onPress, sm, style, color }: {
       height: sm ? 44 : 56, borderRadius: sm ? 14 : 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 14,
       backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: T.stroke, transform: [{ scale: pressed ? 0.97 : 1 }],
     }, style]}>
-      {typeof children === "string" ? <Text style={{ color: color ?? T.hi, fontWeight: "700", fontSize: sm ? 14 : 15 }}>{children}</Text> : children}
+      {labelText(children) != null ? <Text style={{ color: color ?? T.hi, fontWeight: "700", fontSize: sm ? 14 : 15 }}>{labelText(children)}</Text> : children}
     </Pressable>
   );
 }

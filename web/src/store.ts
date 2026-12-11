@@ -25,16 +25,17 @@ interface State {
   currency: "LRD" | "USD";
   lrdRate: number;
   onboarded: boolean;
+  blocked: string[]; // user ids hidden in this browser
 }
 
 function fresh(): State {
   return {
     users: [], listings: [], reviews: [], favorites: [], conversations: [],
-    messages: [], lastRead: {}, recentSearches: [], currentUserId: null, currency: "LRD", lrdRate: 185, onboarded: false,
+    messages: [], lastRead: {}, recentSearches: [], currentUserId: null, currency: "LRD", lrdRate: 185, onboarded: false, blocked: [],
   };
 }
 
-const PREFS = ["currency", "lrdRate", "onboarded", "recentSearches"] as const;
+const PREFS = ["currency", "lrdRate", "onboarded", "recentSearches", "blocked"] as const;
 
 function load(): State {
   try {
@@ -194,7 +195,14 @@ export const R = {
   listing(id: string) { return s.listings.find((l) => l.id === id) ?? null; },
   category(id: string) { return categories.find((c) => c.id === id) ?? categories[categories.length - 1]; },
   ranked(list: Listing[]) { return [...list].sort((a, b) => b.createdAt - a.createdAt); },
-  activeListings() { return R.ranked(s.listings.filter((l) => l.status === "Active")); },
+  // ---------- safety: block & report ----------
+  isBlocked(userId: string) { return s.blocked.includes(userId); },
+  block(userId: string) { if (!s.blocked.includes(userId)) { s.blocked = [...s.blocked, userId]; save(); } },
+  unblock(userId: string) { s.blocked = s.blocked.filter((x) => x !== userId); save(); },
+  blockedUsers() { return s.blocked.map((id) => R.seller(id) ?? { id, name: "RackIt user", photo: null as string | null }); },
+  report(target: { listingId?: string; userId?: string }, reason: string) { return C.report(R.myId, target, reason); },
+
+  activeListings() { return R.ranked(s.listings.filter((l) => l.status === "Active" && !s.blocked.includes(l.sellerId))); },
   freshToday() { return R.activeListings().filter((l) => l.sellerId !== R.myId).slice(0, 10); },
   nearMe() {
     const c = R.currentUser?.county ?? "Montserrado";
@@ -284,7 +292,7 @@ export const R = {
     return c.id;
   },
   conversation(id: string) { return s.conversations.find((c) => c.id === id) ?? null; },
-  myConversations() { return s.conversations.filter((c) => c.userA === R.myId || c.userB === R.myId).sort((a, b) => b.updatedAt - a.updatedAt); },
+  myConversations() { return s.conversations.filter((c) => (c.userA === R.myId || c.userB === R.myId) && !s.blocked.includes(R.otherId(c))).sort((a, b) => b.updatedAt - a.updatedAt); },
   otherName(c: Conversation) { return c.userA === R.myId ? c.nameB : c.nameA; },
   otherPhone(c: Conversation) { return c.userA === R.myId ? c.phoneB : c.phoneA; },
   otherId(c: Conversation) { return c.userA === R.myId ? c.userB : c.userA; },

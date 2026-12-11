@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { R, useStore } from "../store";
 import { Listing } from "../seed";
 import {
-  AnimatedMoney, Avatar, Backdrop, Chip, CircleBtn, Dialog, Field, GhostButton, GradButton, HeartButton, IconBack, IconShare,
-  ListingCarousel, ListingImage, RatingStars, SectionHeader, StatusPill, toast, useNav,
+  AnimatedMoney, Avatar, Backdrop, Chip, CircleBtn, Dialog, Field, GhostButton, GradButton, HeartButton, IconBack, IconMore, IconShare,
+  ListingCarousel, ListingImage, OptionsDialog, RatingStars, ReportDialog, SectionHeader, StatusPill, toast, useNav,
 } from "../ui";
 
 export function ListingDetailScreen({ id }: { id: string }) {
@@ -12,6 +12,7 @@ export function ListingDetailScreen({ id }: { id: string }) {
   const l = R.listing(id);
   const [page, setPage] = useState(0);
   const [offerOpen, setOfferOpen] = useState(false);
+  const [safety, setSafety] = useState<null | "menu" | "report">(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [full, setFull] = useState<number | null>(null);
   const [ask, setAsk] = useState("Hi, I'm interested. When can we meet?");
@@ -53,6 +54,7 @@ export function ListingDetailScreen({ id }: { id: string }) {
             <span className="grow" />
             <CircleBtn label="Share" onClick={share} dark><IconShare size={20} /></CircleBtn>
             {!mine && <HeartButton id={l.id} big />}
+            {!mine && <CircleBtn label="More options" onClick={() => setSafety("menu")} dark><IconMore /></CircleBtn>}
           </div>
           {pages > 1 && <div className="dots" style={{ position: "absolute", left: 0, right: 0, bottom: 14 }}>{Array.from({ length: pages }, (_, i) => <i key={i} className={i === page ? "on" : ""} />)}</div>}
           {l.status === "Sold" && <span className="sold-stamp" style={{ position: "absolute", left: 16, bottom: 16, transform: "none", fontSize: 18 }}>SOLD</span>}
@@ -188,6 +190,21 @@ export function ListingDetailScreen({ id }: { id: string }) {
           const conv = R.openChat(l);
           R.sendMessage(conv, "", null, usd);
           nav.push({ name: "chat", id: conv });
+        }} />
+      )}
+      {safety === "menu" && (
+        <OptionsDialog title="Listing options" onDismiss={() => setSafety(null)}>
+          <GhostButton onClick={() => setSafety("report")}>🚩 Report this listing</GhostButton>
+          <GhostButton color="var(--red-light)" onClick={() => {
+            R.block(l.sellerId); setSafety(null);
+            toast(`${seller?.name || "Seller"} blocked. You won't see their items or chats.`); nav.pop();
+          }}>🚫 Block this seller</GhostButton>
+        </OptionsDialog>
+      )}
+      {safety === "report" && (
+        <ReportDialog what="listing" onDismiss={() => setSafety(null)} onSend={async (reason) => {
+          setSafety(null);
+          if (await R.report({ listingId: l.id, userId: l.sellerId }, reason)) toast("Thanks. Our team will review this listing within 24 hours.");
         }} />
       )}
       {confirmDelete && (

@@ -193,7 +193,7 @@ export const R = {
   // ---------- listings ----------
   listing(id: string) { return s.listings.find((l) => l.id === id) ?? null; },
   category(id: string) { return categories.find((c) => c.id === id) ?? categories[categories.length - 1]; },
-  ranked(list: Listing[]) { return [...list].sort((a, b) => Math.max(b.createdAt, b.boostedAt) - Math.max(a.createdAt, a.boostedAt)); },
+  ranked(list: Listing[]) { return [...list].sort((a, b) => b.createdAt - a.createdAt); },
   activeListings() { return R.ranked(s.listings.filter((l) => l.status === "Active")); },
   freshToday() { return R.activeListings().filter((l) => l.sellerId !== R.myId).slice(0, 10); },
   nearMe() {
@@ -244,7 +244,6 @@ export const R = {
     if (i >= 0) { s.listings[i] = l; save(); if (CLOUD) C.saveListing(l); }
   },
   markSold(id: string, sold: boolean) { const l = R.listing(id); if (l) { l.status = sold ? "Sold" : "Active"; save(); if (CLOUD) C.saveListing(l); } },
-  boost(id: string) { const l = R.listing(id); if (l) { l.boostedAt = Date.now(); save(); if (CLOUD) C.saveListing(l); } },
   deleteListing(id: string) {
     R.listing(id)?.photos.forEach((p) => deletePhoto(p));
     s.listings = s.listings.filter((l) => l.id !== id);

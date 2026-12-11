@@ -165,10 +165,9 @@ export function ListingDetailScreen({ id }: { id: string }) {
         {mine ? (
           <div className="row" style={{ gap: 10 }}>
             <GhostButton size="lg" style={{ flex: 1 }} onClick={() => nav.push({ name: "sell", editId: l.id })}>✏️ Edit</GhostButton>
-            {l.status === "Active" ? (<>
-              <GhostButton size="lg" style={{ flex: 1 }} onClick={() => { R.boost(l.id); toast("Moved to the top of the feed!"); }}>🚀 Bump</GhostButton>
-              <GradButton style={{ flex: 1.3 }} onClick={() => R.markSold(l.id, true)}>Mark sold</GradButton>
-            </>) : <GradButton style={{ flex: 1.6 }} onClick={() => R.markSold(l.id, false)}>Relist item</GradButton>}
+            {l.status === "Active"
+              ? <GradButton style={{ flex: 1.3 }} onClick={() => R.markSold(l.id, true)}>Mark sold</GradButton>
+              : <GradButton style={{ flex: 1.6 }} onClick={() => R.markSold(l.id, false)}>Relist item</GradButton>}
           </div>
         ) : l.status === "Sold" ? (
           <GhostButton style={{ width: "100%" }} color="var(--mid)">This item has been sold</GhostButton>

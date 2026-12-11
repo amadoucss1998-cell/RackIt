@@ -413,7 +413,7 @@ export function ListingCard({ l, style }: { l: Listing; style?: React.CSSPropert
       <div className="body">
         <div className="row" style={{ gap: 6 }}><span className="price clamp1">{R.money(l.price)}</span>{l.negotiable && <span className="neg">Neg.</span>}</div>
         <div className="title clamp1">{l.title}</div>
-        <div className="meta clamp1">{l.condition} · {l.area} · {R.timeAgo(Math.max(l.createdAt, l.boostedAt))}</div>
+        <div className="meta clamp1">{l.condition} · {l.area} · {R.timeAgo(l.createdAt)}</div>
       </div>
     </div>
   );

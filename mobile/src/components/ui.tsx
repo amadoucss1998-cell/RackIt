@@ -462,7 +462,7 @@ export function ListingCard({ l, width = CARD_W }: { l: Listing; width?: number 
       </View>
       <Text style={{ color: T.mint, fontWeight: "800", fontSize: 16, marginTop: 8 }}>{R.money(l.price)}</Text>
       <Text style={{ color: T.hi, fontWeight: "600" }} numberOfLines={1}>{l.title}</Text>
-      <Text style={tx.tiny} numberOfLines={1}>📍 {l.area} · {R.timeAgo(Math.max(l.createdAt, l.boostedAt))}</Text>
+      <Text style={tx.tiny} numberOfLines={1}>📍 {l.area} · {R.timeAgo(l.createdAt)}</Text>
     </Pressable>
   );
 }

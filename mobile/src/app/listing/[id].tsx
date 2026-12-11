@@ -162,10 +162,9 @@ export default function ListingDetail() {
         {mine ? (
           <Row>
             <GhostButton style={{ flex: 1 }} onPress={() => router.push({ pathname: "/sell", params: { editId: l.id } })}>✏️ Edit</GhostButton>
-            {l.status === "Active" ? (<>
-              <GhostButton style={{ flex: 1 }} onPress={() => { R.boost(l.id); toast("Moved to the top of the feed!"); }}>🚀 Bump</GhostButton>
-              <GradButton style={{ flex: 1.3 }} onPress={() => R.markSold(l.id, true)}>Mark sold</GradButton>
-            </>) : <GradButton style={{ flex: 1.6 }} onPress={() => R.markSold(l.id, false)}>Relist item</GradButton>}
+            {l.status === "Active"
+              ? <GradButton style={{ flex: 1.3 }} onPress={() => R.markSold(l.id, true)}>Mark sold</GradButton>
+              : <GradButton style={{ flex: 1.6 }} onPress={() => R.markSold(l.id, false)}>Relist item</GradButton>}
           </Row>
         ) : l.status === "Sold" ? (
           <GhostButton color={T.mid}>This item has been sold</GhostButton>

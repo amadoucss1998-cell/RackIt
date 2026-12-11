@@ -15,7 +15,8 @@ export type Screen =
   | { name: "category"; id: string }
   | { name: "chat"; id: string }
   | { name: "editProfile" }
-  | { name: "safety" };
+  | { name: "safety" }
+  | { name: "blocked" };
 
 export interface Nav {
   push: (s: Screen) => void;
@@ -57,6 +58,11 @@ export const IconPlus = ic("M12 5v14M5 12h14");
 export const IconEdit = ic("M4 20h4L19 9l-4-4L4 16zM14 6l4 4");
 export const IconPin = ic("M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z", true);
 export const IconClose = ic("M6 6l12 12M18 6 6 18");
+export const IconMore = (p: { size?: number }) => (
+  <svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+  </svg>
+);
 
 // ---------- brand ----------
 export function Backdrop() {
@@ -292,6 +298,34 @@ export function Dialog({ title, children, confirm, onConfirm, onDismiss, confirm
         </div>
       </div>
     </div>
+  );
+}
+
+// ---------- safety: report & options menus ----------
+const REPORT_REASONS = ["Scam or fraud", "Stolen item", "Illegal or banned item", "Offensive content", "Harassment", "Spam", "Other"];
+
+/** Lets someone report a listing or a user to the RackIt team. */
+export function ReportDialog({ what, onDismiss, onSend }: { what: string; onDismiss: () => void; onSend: (reason: string) => void }) {
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <Dialog title={`Report ${what}`} confirm="Send report" confirmDisabled={!reason} onDismiss={onDismiss}
+      onConfirm={() => onSend(note.trim() ? `${reason}: ${note.trim()}` : reason)}>
+      <div className="small mid" style={{ marginBottom: 12 }}>Tell us what's wrong. Reports are private.</div>
+      <div className="row" style={{ flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        {REPORT_REASONS.map((r) => <Chip key={r} label={r} on={reason === r} onClick={() => setReason(r)} />)}
+      </div>
+      <Field value={note} onChange={(v) => setNote(v.slice(0, 300))} label="More details (optional)" multiline rows={2} />
+    </Dialog>
+  );
+}
+
+/** A small list of actions (report, block…) shown from a ⋯ button. */
+export function OptionsDialog({ title, onDismiss, children }: { title: string; onDismiss: () => void; children: React.ReactNode }) {
+  return (
+    <Dialog title={title} confirm="Close" cancel={null} onDismiss={onDismiss} onConfirm={onDismiss}>
+      <div className="stack-sm" style={{ display: "flex", flexDirection: "column", gap: 10 }}>{children}</div>
+    </Dialog>
   );
 }
 

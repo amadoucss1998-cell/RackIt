@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { R, useStore } from "../store";
 import { Conversation } from "../seed";
 import {
-  Avatar, CircleBtn, EmptyState, Flag, IconBack, IconSearch, IconSend, ListingImage, Photo, Stagger,
-  useNav, useSinglePhotoPicker,
+  Avatar, CircleBtn, EmptyState, Flag, GhostButton, IconBack, IconMore, IconSearch, IconSend, ListingImage, OptionsDialog, Photo, ReportDialog, Stagger,
+  toast, useNav, useSinglePhotoPicker,
 } from "../ui";
 import { OfferDialog } from "./Listing";
 import { openChat } from "../push";
@@ -81,6 +81,7 @@ export function ChatScreen({ id }: { id: string }) {
   const c = R.conversation(id);
   const [draft, setDraft] = useState("");
   const [offerOpen, setOfferOpen] = useState(false);
+  const [safety, setSafety] = useState<null | "menu" | "report">(null);
   const list = useRef<HTMLDivElement>(null);
   const [attach, pickerEl] = useSinglePhotoPicker((ref) => R.sendMessage(id, "", ref));
   const msgs = c ? R.messagesFor(id) : [];
@@ -122,6 +123,7 @@ export function ChatScreen({ id }: { id: string }) {
             <div className={`ms-sub clamp1 ${typing ? "on" : ""}`}>{typing ? "typing…" : c.title}</div>
           </span>
         </button>
+        <button className="ms-icon bouncy" aria-label="More options" onClick={() => setSafety("menu")}><IconMore /></button>
       </header>
 
       {l && (
@@ -202,6 +204,20 @@ export function ChatScreen({ id }: { id: string }) {
           : <button className="ms-icon bouncy" aria-label="Send a thumbs up" style={{ fontSize: 26 }} onClick={() => R.sendMessage(id, "👍🏾")}>👍🏾</button>}
       </div>
       {offerOpen && l && <OfferDialog l={l} onDismiss={() => setOfferOpen(false)} onSend={(usd) => { setOfferOpen(false); R.sendMessage(id, "", null, usd); }} />}
+      {safety === "menu" && (
+        <OptionsDialog title={name} onDismiss={() => setSafety(null)}>
+          <GhostButton onClick={() => setSafety("report")}>🚩 Report {name.split(" ")[0]}</GhostButton>
+          <GhostButton color="var(--red-light)" onClick={() => {
+            R.block(R.otherId(c)); setSafety(null); toast(`${name} blocked. You won't see their items or chats.`); nav.pop();
+          }}>🚫 Block {name.split(" ")[0]}</GhostButton>
+        </OptionsDialog>
+      )}
+      {safety === "report" && (
+        <ReportDialog what="user" onDismiss={() => setSafety(null)} onSend={async (reason) => {
+          setSafety(null);
+          if (await R.report({ userId: R.otherId(c) }, `[chat ${id}] ${reason}`)) toast("Thanks. Our team will review this within 24 hours.");
+        }} />
+      )}
     </div>
   );
 }

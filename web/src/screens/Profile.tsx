@@ -74,6 +74,7 @@ export function ProfileTab() {
             <SettingRow emoji="📈" title="Exchange rate" subtitle={`US$1 = L$${R.state.lrdRate}`} onClick={() => { setRateDraft(String(R.state.lrdRate)); setDialog("rate"); }} />
             <SettingRow emoji="🔔" title="Notifications" subtitle={prefs.on ? "On for new messages and listings" : "Get alerts for messages and new items"} onClick={() => setDialog("notif")} />
             <SettingRow emoji="🔑" title="Security question" subtitle="Used to reset a forgotten password" onClick={() => { setSecQ(""); setSecA(""); setSecErr(null); setDialog("security"); }} />
+            <SettingRow emoji="🚫" title="Blocked users" subtitle={R.state.blocked.length ? `${R.state.blocked.length} blocked` : "People you've blocked"} onClick={() => nav.push({ name: "blocked" })} />
             <SettingRow emoji="🛡️" title="Safety tips" subtitle="How to buy and sell safely" onClick={() => nav.push({ name: "safety" })} />
           </div>
         </div>
@@ -188,6 +189,32 @@ const tips: [string, string, string][] = [
   ["💬", "Keep chats in RackIt", "Keep the conversation in the app so you have a record of what was agreed."],
   ["🚩", "Watch for red flags", "Prices that look too good, pressure to pay fast, or sellers who won't meet are warning signs."],
 ];
+
+export function BlockedScreen() {
+  useStore();
+  const nav = useNav();
+  const users = R.blockedUsers();
+  return (
+    <>
+      <Backdrop />
+      <TopBar title="Blocked users" onBack={nav.pop} />
+      <div className="scroll">
+        <div className="pad stack-sm" style={{ paddingBottom: 40 }}>
+          {users.length === 0 ? (
+            <div className="empty"><span className="e">🙌🏾</span><div className="t-lg">No one blocked</div><div className="mid">Block someone from the ⋯ menu on their listing, profile or chat.</div></div>
+          ) : users.map((u) => (
+            <div key={u.id} className="glass row" style={{ gap: 12, padding: 12 }}>
+              <Avatar name={u.name} size={44} photo={u.photo} />
+              <div className="grow t-sm">{u.name}</div>
+              <GhostButton size="sm" onClick={() => { R.unblock(u.id); toast(`${u.name} unblocked`); }}>Unblock</GhostButton>
+            </div>
+          ))}
+          <div className="small lo" style={{ marginTop: 8 }}>Blocked people's items and chats are hidden from you in this browser.</div>
+        </div>
+      </div>
+    </>
+  );
+}
 
 export function SafetyScreen() {
   const nav = useNav();

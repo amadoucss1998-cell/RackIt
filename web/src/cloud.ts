@@ -317,6 +317,14 @@ export function setFavorite(uid: string, listingId: string, on: boolean) {
     : sb!.from("favorites").delete().eq("user_id", uid).eq("listing_id", listingId);
   q.then(({ error }) => error && fail("update your saved items", error));
 }
+/** Sends a report to the RackIt team (listing or user). */
+export async function report(reporterId: string, target: { listingId?: string; userId?: string }, reason: string): Promise<boolean> {
+  const { error } = await sb!.from("reports").insert({
+    reporter_id: reporterId, listing_id: target.listingId ?? null, reported_user_id: target.userId ?? null, reason,
+  });
+  if (error) { fail("send your report", error); return false; }
+  return true;
+}
 export function addReview(r: SellerReview, authorId: string) {
   sb!.from("reviews").insert({ id: r.id, seller_id: r.sellerId, author_id: authorId, author_name: r.author, rating: r.rating, text: r.text })
     .then(({ error }) => error && fail("post your review", error));

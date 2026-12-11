@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { R, useStore } from "../store";
-import { Avatar, Backdrop, Dialog, Field, GhostButton, ListingGrid, RatingStars, SectionHeader, TopBar, useNav } from "../ui";
+import { Avatar, Backdrop, CircleBtn, Dialog, Field, GhostButton, IconMore, ListingGrid, OptionsDialog, RatingStars, ReportDialog, SectionHeader, TopBar, toast, useNav } from "../ui";
 
 export function SellerProfileScreen({ id }: { id: string }) {
   useStore();
   const nav = useNav();
   const s = R.seller(id);
   const [reviewing, setReviewing] = useState(false);
+  const [safety, setSafety] = useState<null | "menu" | "report">(null);
   if (!s) return <><TopBar title="Not found" onBack={nav.pop} /><div className="empty"><span className="e">🔎</span><div className="t-lg">Not available</div></div></>;
   const isMe = s.id === R.myId;
   const all = R.bySeller(s.id);
@@ -17,7 +18,8 @@ export function SellerProfileScreen({ id }: { id: string }) {
   return (
     <>
       <Backdrop />
-      <TopBar title={isMe ? "Your shop" : s.name} onBack={nav.pop} />
+      <TopBar title={isMe ? "Your shop" : s.name} onBack={nav.pop}
+        right={isMe ? undefined : <CircleBtn label="More options" onClick={() => setSafety("menu")}><IconMore /></CircleBtn>} />
       <div className="scroll" style={{ paddingBottom: 40 }}>
         <div className="stack">
           <div className="pad center" style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -47,6 +49,22 @@ export function SellerProfileScreen({ id }: { id: string }) {
         </div>
       </div>
       {reviewing && <ReviewDialog name={s.name} onDismiss={() => setReviewing(false)} onSubmit={(st, t) => { R.addReview(s.id, st, t); setReviewing(false); }} />}
+      {safety === "menu" && (
+        <OptionsDialog title={s.name} onDismiss={() => setSafety(null)}>
+          <GhostButton onClick={() => setSafety("report")}>🚩 Report this user</GhostButton>
+          {R.isBlocked(s.id)
+            ? <GhostButton onClick={() => { R.unblock(s.id); setSafety(null); toast(`${s.name} unblocked`); }}>✅ Unblock</GhostButton>
+            : <GhostButton color="var(--red-light)" onClick={() => {
+                R.block(s.id); setSafety(null); toast(`${s.name} blocked. You won't see their items or chats.`); nav.pop();
+              }}>🚫 Block this user</GhostButton>}
+        </OptionsDialog>
+      )}
+      {safety === "report" && (
+        <ReportDialog what="user" onDismiss={() => setSafety(null)} onSend={async (reason) => {
+          setSafety(null);
+          if (await R.report({ userId: s.id }, reason)) toast("Thanks. Our team will review this within 24 hours.");
+        }} />
+      )}
     </>
   );
 }

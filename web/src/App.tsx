@@ -13,7 +13,7 @@ import { ListingDetailScreen } from "./screens/Listing";
 import { SellerProfileScreen } from "./screens/Seller";
 import { SellScreen, PostedScreen } from "./screens/Sell";
 import { MessagesTab, ChatScreen } from "./screens/Chat";
-import { ProfileTab, EditProfileScreen, SafetyScreen } from "./screens/Profile";
+import { ProfileTab, EditProfileScreen, SafetyScreen, BlockedScreen } from "./screens/Profile";
 
 function NotConnected() {
   return (
@@ -378,6 +378,7 @@ function MainFlow() {
         {top.name === "chat" && <ChatScreen id={top.id} />}
         {top.name === "editProfile" && <EditProfileScreen />}
         {top.name === "safety" && <SafetyScreen />}
+        {top.name === "blocked" && <BlockedScreen />}
       </div>
     </NavCtx.Provider>
   );

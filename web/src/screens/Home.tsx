@@ -2,6 +2,53 @@ import { R, useStore } from "../store";
 import { categories } from "../seed";
 import { Avatar, CurrencyToggle, Flag, IconSearch, ListingCarousel, ListingGrid, SectionHeader, Stagger, Stripes, TagLogo, greeting, useNav } from "../ui";
 import Hero3D from "../Hero3D";
+import { useEffect, useState } from "react";
+import { enablePush, getPrefs, needsHomeScreen, pushSupported } from "../push";
+import { toast } from "../notify";
+
+const NOTIF_DISMISS = "rackit_notif_card_dismissed";
+
+/** Invites people to switch on alerts for new messages and new listings. Hidden once on, or after "Not now". */
+function NotifyCard() {
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (!pushSupported() || localStorage.getItem(NOTIF_DISMISS) || Notification.permission === "denied") return;
+    getPrefs().then((p) => { if (alive && !p.on) setShow(true); }).catch(() => alive && setShow(true));
+    return () => { alive = false; };
+  }, []);
+  if (!show) return null;
+  const iphone = needsHomeScreen();
+  const turnOn = async () => {
+    setBusy(true);
+    const err = await enablePush();
+    setBusy(false);
+    if (err) return toast(err);
+    setShow(false);
+    toast("Notifications are on 🔔");
+  };
+  const later = () => { localStorage.setItem(NOTIF_DISMISS, "1"); setShow(false); };
+  return (
+    <div className="pad">
+      <div className="glass" style={{ padding: 16, borderRadius: 22, display: "flex", gap: 14, alignItems: "flex-start" }}>
+        <span style={{ fontSize: 30, lineHeight: 1 }} aria-hidden="true">🔔</span>
+        <div className="grow">
+          <div className="t-sm" style={{ fontWeight: 700 }}>Never miss a buyer</div>
+          <div className="small mid" style={{ marginTop: 4 }}>
+            {iphone
+              ? "On iPhone: tap Share, then “Add to Home Screen”, open RackIt from there and turn on notifications."
+              : "Get an alert when someone messages you or a new item is posted."}
+          </div>
+          <div className="row" style={{ gap: 10, marginTop: 12 }}>
+            {!iphone && <button className="btn-grad sm bouncy" disabled={busy} onClick={turnOn}>{busy ? "Turning on…" : "Turn on notifications"}</button>}
+            <button className="btn-ghost sm bouncy" onClick={later}>Not now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function HomeTab({ onTab }: { onTab: (t: number) => void }) {
   useStore();
@@ -25,6 +72,8 @@ export function HomeTab({ onTab }: { onTab: (t: number) => void }) {
           <CurrencyToggle />
           <button className="bouncy" onClick={() => onTab(3)} aria-label="Profile"><Avatar name={user?.name ?? "?"} size={46} photo={user?.photo} /></button>
         </div>
+
+        <NotifyCard />
 
         <div className="pad">
           <div className="hero">

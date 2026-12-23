@@ -64,6 +64,13 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "6ad55124-79de-442b-ae06-a9a7d30f3df6"
+      }
+    },
+    "owner": "amadoucss72w4r2"
   }
 }

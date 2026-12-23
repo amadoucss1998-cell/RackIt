@@ -4,12 +4,18 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { R, useStore } from "../../lib/store";
 import { Conversation } from "../../lib/seed";
-import { chatTime, Avatar, EmptyState, Flag, ListingImage, PAD, Row, Screen, T, tx } from "../../components/ui";
+import { chatTime, Avatar, EmptyState, Flag, GradButton, ListingImage, PAD, Row, Screen, T, tx } from "../../components/ui";
 
 export default function Chats() {
   useStore();
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
+  if (!R.currentUser) return (
+    <Screen style={{ justifyContent: "center", padding: PAD, paddingBottom: insets.bottom + 110 }}>
+      <EmptyState emoji="💬" title="Log in to chat" subtitle="Message sellers, make offers and get replies in one place." />
+      <GradButton onPress={() => router.push({ pathname: "/welcome", params: { why: "to chat with buyers and sellers" } })}>Log in or sign up</GradButton>
+    </Screen>
+  );
   const convs = R.myConversations().filter((c) => !q.trim() || `${R.otherName(c)} ${c.title}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Screen>

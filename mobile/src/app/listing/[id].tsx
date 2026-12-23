@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { R, useStore } from "../../lib/store";
 import {
   Avatar, BottomBar, CircleBtn, Dialog, EmptyState, Glass, GhostButton, GradButton, HeartButton, ListingCarousel, ListingImage, PAD,
-  RatingStars, Row, Screen, SectionHeader, StatusPill, T, TopBar, toast, tx,
+  RatingStars, Row, Screen, SectionHeader, StatusPill, T, TopBar, needAccount, toast, tx,
 } from "../../components/ui";
 import { OfferDialog, ReportDialog } from "../../components/dialogs";
 
@@ -33,7 +33,7 @@ export default function ListingDetail() {
   const pages = Math.max(1, l.photos.length);
 
   const share = () => Share.share({ message: `Check out "${l.title}" for ${R.money(l.price)} on RackIt 🇱🇷 (${l.area}, ${l.county})` }).catch(() => {});
-  const chat = () => router.push(`/chat/${R.openChat(l)}`);
+  const chat = () => needAccount("to chat with the seller") && router.push(`/chat/${R.openChat(l)}`);
 
   return (
     <Screen>
@@ -94,7 +94,7 @@ export default function ListingDetail() {
                 </ScrollView>
                 <Row>
                   <TextInput value={ask} onChangeText={(v) => setAsk(v.slice(0, 500))} keyboardAppearance="dark" style={{ flex: 1, height: 46, borderRadius: 23, paddingHorizontal: 16, color: T.hi, backgroundColor: "rgba(255,255,255,0.08)" }} />
-                  <GradButton sm disabled={!ask.trim()} onPress={() => { const cid = R.openChat(l); R.sendMessage(cid, ask); router.push(`/chat/${cid}`); }}>Send</GradButton>
+                  <GradButton sm disabled={!ask.trim()} onPress={() => { if (!needAccount("to message the seller")) return; const cid = R.openChat(l); R.sendMessage(cid, ask); router.push(`/chat/${cid}`); }}>Send</GradButton>
                 </Row>
               </Glass>
             </View>
@@ -170,7 +170,7 @@ export default function ListingDetail() {
           <GhostButton color={T.mid}>This item has been sold</GhostButton>
         ) : (
           <Row>
-            <GhostButton style={{ flex: 1 }} onPress={() => setDialog("offer")}>💰 Offer</GhostButton>
+            <GhostButton style={{ flex: 1 }} onPress={() => needAccount("to make an offer") && setDialog("offer")}>💰 Offer</GhostButton>
             <GradButton style={{ flex: 1.2 }} onPress={chat}>💬 Chat</GradButton>
           </Row>
         )}
@@ -191,7 +191,7 @@ export default function ListingDetail() {
         <Text style={tx.body}>"{l.title}" and its photos will be removed.</Text>
       </Dialog>
       <Dialog visible={dialog === "menu"} title="Listing options" confirm="Close" cancel={null} onDismiss={() => setDialog(null)} onConfirm={() => setDialog(null)}>
-        <GhostButton onPress={() => setDialog("report")}>🚩 Report this listing</GhostButton>
+        <GhostButton onPress={() => { setDialog(null); if (needAccount("to report this listing")) setDialog("report"); }}>🚩 Report this listing</GhostButton>
         <GhostButton color={T.redLight} onPress={() => { R.block(l.sellerId); setDialog(null); toast(`${l.sellerName || "Seller"} blocked. You won't see their items or chats.`); router.back(); }}>🚫 Block this seller</GhostButton>
       </Dialog>
       <ReportDialog visible={dialog === "report"} what="listing" onDismiss={() => setDialog(null)} onSend={async (reason) => {

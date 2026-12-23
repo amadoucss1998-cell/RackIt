@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { R, useStore } from "../../lib/store";
 import {
   Avatar, CircleBtn, Dialog, EmptyState, Field, Glass, GhostButton, ListingGrid, PAD, RatingStars, Row, Screen, SectionHeader, T, TopBar,
-  toast, tx,
+  needAccount, toast, tx,
 } from "../../components/ui";
 import { ReportDialog } from "../../components/dialogs";
 
@@ -62,7 +62,7 @@ export default function SellerProfile() {
         <Field value={text} onChange={(v) => setText(v.slice(0, 200))} label="How was the deal?" />
       </Dialog>
       <Dialog visible={dialog === "menu"} title={s.name} confirm="Close" cancel={null} onDismiss={() => setDialog(null)} onConfirm={() => setDialog(null)}>
-        <GhostButton onPress={() => setDialog("report")}>🚩 Report this user</GhostButton>
+        <GhostButton onPress={() => { setDialog(null); if (needAccount("to report this user")) setDialog("report"); }}>🚩 Report this user</GhostButton>
         {R.isBlocked(s.id)
           ? <GhostButton onPress={() => { R.unblock(s.id); setDialog(null); toast(`${s.name} unblocked`); }}>✅ Unblock</GhostButton>
           : <GhostButton color={T.redLight} onPress={() => { R.block(s.id); setDialog(null); toast(`${s.name} blocked. You won't see their items or chats.`); router.back(); }}>🚫 Block this user</GhostButton>}

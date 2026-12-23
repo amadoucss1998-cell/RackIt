@@ -108,11 +108,17 @@ export const R = {
     s.currentUserId = null;
     save();
   },
-  async logout() { if (CLOUD) { await unlinkPush().catch(() => {}); C.logout(); } R.clearData(); },
+  async logout() {
+    await unlinkPush().catch(() => {});
+    const out = C.logout().catch(() => {});
+    R.clearData();
+    await out;
+    C.loadAll().catch(() => {}); // carry on browsing as a visitor
+  },
   async deleteAccount(): Promise<string | null> {
     await unlinkPush().catch(() => {});
     const err = await C.deleteAccount();
-    if (!err) R.clearData();
+    if (!err) { R.clearData(); C.loadAll().catch(() => {}); }
     return err;
   },
   updateProfile(name: string, county: string, area: string) {
@@ -200,7 +206,7 @@ export const R = {
   clearSearches() { s.recentSearches = []; save(); },
   addView(id: string) {
     const l = R.listing(id);
-    if (l && l.sellerId !== R.myId) { l.views++; save(); if (CLOUD) C.addView(id); }
+    if (l && R.currentUser && l.sellerId !== R.myId) { l.views++; save(); if (CLOUD) C.addView(id); }
   },
   postListing(d: Omit<Listing, "id" | "sellerId" | "sellerName" | "sellerPhone" | "emoji" | "status" | "views" | "createdAt" | "boostedAt">): Listing {
     const u = R.currentUser!;
@@ -229,6 +235,7 @@ export const R = {
   // ---------- favorites ----------
   isFavorite(id: string) { return s.favorites.includes(`${R.myId}|${id}`); },
   toggleFavorite(id: string) {
+    if (!R.currentUser) return;
     const k = `${R.myId}|${id}`;
     const on = !s.favorites.includes(k);
     s.favorites = on ? [k, ...s.favorites] : s.favorites.filter((f) => f !== k);

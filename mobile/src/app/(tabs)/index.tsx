@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { R, useStore } from "../../lib/store";
 import { categories } from "../../lib/seed";
 import {
-  Avatar, CurrencyToggle, Flag, Glass, ListingCarousel, ListingGrid, PAD, Row, Screen, SectionHeader, T, TagLogo, greeting, tx,
+  Avatar, CurrencyToggle, Flag, Glass, GradButton, ListingCarousel, ListingGrid, PAD, Row, Screen, SectionHeader, T, TagLogo, goSell, greeting, tx,
 } from "../../components/ui";
 
 export default function Home() {
@@ -23,11 +23,12 @@ export default function Home() {
         <Row style={{ paddingHorizontal: PAD }}>
           <View style={{ flex: 1 }}>
             <Row gap={8}><Flag /><Text style={tx.body}>{greeting()},</Text></Row>
-            <Text style={tx.h2}>{user?.name.split(" ")[0]} 👋🏾</Text>
-            <Text style={tx.label}>📍 {user?.area}, {user?.county}</Text>
+            <Text style={tx.h2}>{user ? user.name.split(" ")[0] : "Welcome"} 👋🏾</Text>
+            <Text style={tx.label}>{user ? `📍 ${user.area}, ${user.county}` : "Buy & sell anything in Liberia"}</Text>
           </View>
           <CurrencyToggle />
-          <Pressable onPress={() => router.navigate("/profile")}><Avatar name={user?.name ?? "?"} size={46} photo={user?.photo} /></Pressable>
+          {user ? <Pressable onPress={() => router.navigate("/profile")}><Avatar name={user.name} size={46} photo={user.photo} /></Pressable>
+            : <GradButton sm onPress={() => router.push("/welcome")}>Log in</GradButton>}
         </Row>
 
         <View style={{ paddingHorizontal: PAD }}>
@@ -35,7 +36,7 @@ export default function Home() {
             <View style={{ position: "absolute", right: -10, top: 6 }}><TagLogo size={150} /></View>
             <Text style={{ color: "#fff", fontSize: 25, lineHeight: 30, fontWeight: "800", maxWidth: 210 }}>Got stuff you{"\n"}no longer use?</Text>
             <Text style={{ color: "rgba(255,255,255,0.9)", marginTop: 6 }}>Turn it into cash today.</Text>
-            <Pressable onPress={() => router.push("/sell")} style={{ alignSelf: "flex-start", marginTop: 16, backgroundColor: T.red, borderRadius: 16, paddingHorizontal: 18, height: 44, justifyContent: "center" }}>
+            <Pressable onPress={goSell} style={{ alignSelf: "flex-start", marginTop: 16, backgroundColor: T.red, borderRadius: 16, paddingHorizontal: 18, height: 44, justifyContent: "center" }}>
               <Text style={{ color: "#fff", fontWeight: "800" }}>📸  Sell now</Text>
             </Pressable>
             <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 5, flexDirection: "row" }}>
@@ -65,8 +66,8 @@ export default function Home() {
           <SectionHeader title="🔥 Fresh today" action="See all" onAction={() => router.navigate("/search")} />
           <ListingCarousel list={fresh} />
         </>)}
-        {rich && near.length > 0 && (<>
-          <SectionHeader title={`📍 Near you in ${user?.county ?? "Liberia"}`} />
+        {rich && user && near.length > 0 && (<>
+          <SectionHeader title={`📍 Near you in ${user.county}`} />
           <ListingGrid list={near.slice(0, 4)} />
         </>)}
         {rich && deals.length > 0 && (<>
@@ -85,7 +86,7 @@ export default function Home() {
         <SectionHeader title={rich ? `🛍️ Everything for sale (${all.length})` : "🔥 Latest on RackIt"} />
         <ListingGrid list={all} />
         {!rich && (
-          <Pressable style={{ paddingHorizontal: PAD }} onPress={() => router.push("/sell")}>
+          <Pressable style={{ paddingHorizontal: PAD }} onPress={goSell}>
             <Glass hl><Row gap={14}>
               <TagLogo size={56} />
               <View style={{ flex: 1 }}><Text style={tx.md}>Be one of the first sellers</Text><Text style={tx.small}>RackIt is new in Liberia. Post your items now and get seen first.</Text></View>

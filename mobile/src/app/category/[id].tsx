@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { R, useStore } from "../../lib/store";
-import { ChipRow, EmptyState, GradButton, ListingGrid, PAD, SORTS, Screen, TopBar, tx } from "../../components/ui";
+import { ChipRow, EmptyState, GradButton, ListingGrid, PAD, SORTS, Screen, TopBar, goSell, tx } from "../../components/ui";
 
 export default function Category() {
   useStore();
@@ -18,7 +18,7 @@ export default function Category() {
         <Text style={[tx.small, { paddingHorizontal: PAD }]}>{list.length} item(s)</Text>
         {list.length === 0 && (<>
           <EmptyState emoji={c.emoji} title="Nothing here yet" subtitle={`Be the first to sell something in ${c.name}.`} />
-          <View style={{ paddingHorizontal: PAD }}><GradButton onPress={() => router.push("/sell")}>{`Sell in ${c.name}`}</GradButton></View>
+          <View style={{ paddingHorizontal: PAD }}><GradButton onPress={goSell}>{`Sell in ${c.name}`}</GradButton></View>
         </>)}
         <ListingGrid list={list} />
       </ScrollView>

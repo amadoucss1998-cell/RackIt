@@ -99,9 +99,28 @@ function fail(what: string, error: unknown) {
 }
 
 // ---------- loading ----------
+/** Loads what a visitor who isn't logged in may see: active listings, their sellers and reviews. */
+async function loadGuest() {
+  const s = S();
+  const [listingsRes, reviewsRes] = await Promise.all([
+    sb!.from("listings").select("*").eq("status", "Active").order("created_at", { ascending: false }).limit(1000),
+    sb!.from("reviews").select("*").order("created_at", { ascending: false }).limit(2000),
+  ]);
+  if (listingsRes.error) throw listingsRes.error;
+  const rows = listingsRes.data ?? [];
+  await ensureProfiles(rows.map((r) => r.seller_id));
+  if (s.currentUserId) return; // logged in while this was loading: keep the account's data
+  s.listings = rows.map(toListing);
+  s.reviews = (reviewsRes.data ?? []).map(toReview);
+  s.favorites = []; s.conversations = []; s.messages = [];
+  ready.value = true;
+  emit();
+}
+
 export async function loadAll() {
   const s = S();
-  const uid = s.currentUserId!;
+  const uid = s.currentUserId;
+  if (!uid) return loadGuest();
   const [listingsRes, reviewsRes, favsRes, convRes] = await Promise.all([
     sb!.from("listings").select("*").or(`status.eq.Active,seller_id.eq.${uid}`).order("created_at", { ascending: false }).limit(1000),
     sb!.from("reviews").select("*").order("created_at", { ascending: false }).limit(2000),
@@ -203,7 +222,7 @@ export function sendTyping(convId: string, otherId: string) {
 // coming back to the app (phone was locked): refresh
 let wasBackground = false;
 AppState.addEventListener("change", (st) => {
-  if (st === "active" && sb && ctx && S().currentUserId && wasBackground) { wasBackground = false; loadAll().catch(() => {}); }
+  if (st === "active" && sb && ctx && wasBackground) { wasBackground = false; loadAll().catch(() => {}); }
   if (st === "background") wasBackground = true;
 });
 
@@ -216,7 +235,9 @@ export async function attach(c: { s: () => CloudState; emit: () => void }) {
   S().currentUserId = uid;
   if (uid) {
     try { await loadAll(); setOwnPhone(data.session?.user.email); subscribe(); } catch (e) { fail("load RackIt", e); ready.value = true; emit(); }
-  } else { ready.value = true; emit(); }
+  } else {
+    try { await loadAll(); } catch (e) { fail("load RackIt", e); ready.value = true; emit(); }
+  }
   sb.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_OUT") { S().currentUserId = null; channel?.unsubscribe(); emit(); }
   });
@@ -276,9 +297,9 @@ function closeChannels() {
   outChannels.clear();
 }
 
-export function logout() {
+export async function logout() {
   closeChannels();
-  sb!.auth.signOut();
+  await sb!.auth.signOut();
 }
 
 /** Permanently deletes the signed-in account and everything it owns (App Store requirement). */

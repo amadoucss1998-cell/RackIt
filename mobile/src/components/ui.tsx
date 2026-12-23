@@ -44,6 +44,18 @@ export const tx = StyleSheet.create({
   red: { color: T.redLight },
 });
 
+/** Where the person is, and the item or seller page to go back to once they've logged in. */
+export const nav: { path: string; returnTo: string | null } = { path: "/", returnTo: null };
+
+/** True when logged in. Otherwise opens the log in / sign up screen, which says why, and returns false. */
+export function needAccount(why: string): boolean {
+  if (R.currentUser) return true;
+  nav.returnTo = /^\/(listing|seller)\//.test(nav.path) ? nav.path : null;
+  router.push({ pathname: "/welcome", params: { why } });
+  return false;
+}
+export const goSell = () => { if (needAccount("to sell your item")) router.push("/sell"); };
+
 export const tap = () => Haptics.selectionAsync().catch(() => {});
 
 // ---------- layout ----------
@@ -439,7 +451,7 @@ export function HeartButton({ id, big }: { id: string; big?: boolean }) {
   const size = big ? 42 : 32;
   return (
     <Pressable accessibilityLabel={on ? "Remove from saved" : "Save"} hitSlop={6}
-      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); R.toggleFavorite(id); }}
+      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); if (needAccount("to save items")) R.toggleFavorite(id); }}
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" }}>
       <Text style={{ fontSize: big ? 20 : 15, color: on ? T.red : "#fff" }}>{on ? "♥" : "♡"}</Text>
     </Pressable>

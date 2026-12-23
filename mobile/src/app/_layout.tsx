@@ -54,23 +54,26 @@ export default function RootLayout() {
     const onboarded = R.state.onboarded;
     body = (
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: T.ink }, animation: "slide_from_right" }}>
-        <Stack.Protected guard={!!user}>
+        {/* Anyone can browse; an account is only needed to sell, chat, save or report. */}
+        <Stack.Protected guard={!!user || onboarded}>
           <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
           <Stack.Screen name="listing/[id]" />
-          <Stack.Screen name="sell" options={{ animation: "slide_from_bottom" }} />
-          <Stack.Screen name="posted/[id]" options={{ animation: "fade", gestureEnabled: false }} />
           <Stack.Screen name="seller/[id]" />
           <Stack.Screen name="category/[id]" />
-          <Stack.Screen name="chat/[id]" />
-          <Stack.Screen name="edit-profile" />
           <Stack.Screen name="safety" />
           <Stack.Screen name="blocked" />
+        </Stack.Protected>
+        <Stack.Protected guard={!!user}>
+          <Stack.Screen name="sell" options={{ animation: "slide_from_bottom" }} />
+          <Stack.Screen name="posted/[id]" options={{ animation: "fade", gestureEnabled: false }} />
+          <Stack.Screen name="chat/[id]" />
+          <Stack.Screen name="edit-profile" />
         </Stack.Protected>
         <Stack.Protected guard={!user && !onboarded}>
           <Stack.Screen name="onboarding" options={{ animation: "fade" }} />
         </Stack.Protected>
         <Stack.Protected guard={!user && onboarded}>
-          <Stack.Screen name="welcome" options={{ animation: "fade" }} />
+          <Stack.Screen name="welcome" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="login" />
           <Stack.Screen name="signup" />
           <Stack.Screen name="forgot" />

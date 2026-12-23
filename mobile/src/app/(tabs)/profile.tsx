@@ -25,7 +25,7 @@ export default function Profile() {
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefsState] = useState<PushPrefs>({ on: false, messages: true, listings: true });
   useEffect(() => { getPrefs().then(setPrefsState).catch(() => {}); }, [dialog]);
-  if (!user) return null;
+  if (!user) return <GuestProfile />;
   const mine = R.myListings();
   const active = mine.filter((l) => l.status === "Active");
   const sold = mine.filter((l) => l.status === "Sold");
@@ -136,7 +136,7 @@ export default function Profile() {
         </>)}
       </Dialog>
       <Dialog visible={dialog === "logout"} title="Log out?" confirm="Log out" onDismiss={() => setDialog(null)} onConfirm={() => { setDialog(null); R.logout(); }}>
-        <Text style={tx.body}>You'll need your phone number and password to log back in.</Text>
+        <Text style={tx.body}>You can still browse. You'll need your phone number and password to log back in.</Text>
       </Dialog>
       <Dialog visible={dialog === "delete"} danger title="Delete your account?" confirm={busy ? "Deleting…" : "Delete forever"} confirmDisabled={busy || delText.trim().toUpperCase() !== "DELETE"}
         onDismiss={() => setDialog(null)} onConfirm={async () => {
@@ -150,6 +150,30 @@ export default function Profile() {
         <Text style={tx.body}>This removes your profile, all your listings and photos, your chats, saved items and reviews. It can't be undone.</Text>
         <Field value={delText} onChange={setDelText} label='Type DELETE to confirm' autoCapitalize="none" />
       </Dialog>
+    </Screen>
+  );
+}
+
+/** Profile tab for someone who hasn't logged in: the settings that work without an account. */
+function GuestProfile() {
+  const insets = useSafeAreaInsets();
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110, paddingHorizontal: PAD, gap: 16 }}>
+        <Row><Text style={[tx.h2, { flex: 1 }]}>Profile</Text><CurrencyToggle /></Row>
+        <Glass hl style={{ padding: 20, gap: 12 }}>
+          <Text style={tx.h3}>You're browsing as a guest</Text>
+          <Text style={tx.body}>Log in to sell, chat with sellers, make offers and save items.</Text>
+          <GradButton onPress={() => router.push("/signup")}>Create free account</GradButton>
+          <GhostButton onPress={() => router.push("/login")}>I already have an account</GhostButton>
+        </Glass>
+        <Glass style={{ padding: 4 }}>
+          <SettingRow emoji="🚫" title="Blocked users" subtitle={`${R.state.blocked.length} blocked`} onPress={() => router.push("/blocked")} />
+          <SettingRow emoji="🛡️" title="Safety tips" subtitle="How to buy and sell safely" onPress={() => router.push("/safety")} />
+          <SettingRow emoji="📄" title="Terms & community rules" subtitle="What's allowed on RackIt" onPress={() => Linking.openURL(TERMS_URL)} />
+          <SettingRow emoji="🔒" title="Privacy policy" subtitle="What we collect and why" onPress={() => Linking.openURL(PRIVACY_URL)} />
+        </Glass>
+      </ScrollView>
     </Screen>
   );
 }
